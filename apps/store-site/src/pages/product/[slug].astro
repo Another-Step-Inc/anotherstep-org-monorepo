@@ -1,0 +1,847 @@
+---
+import StoreLayout from '../../layouts/StoreLayout.astro';
+import '../../styles/global.css';
+
+interface WooPrice {
+	price: string;
+	currency_minor_unit: number;
+	currency_prefix: string;
+	currency_suffix: string;
+}
+
+interface WooImage {
+	src: string;
+	alt: string;
+	srcset?: string;
+	sizes?: string;
+}
+
+interface WooAttribute {
+	id?: number;
+	name: string;
+	taxonomy?: string | null;
+	has_variations?: boolean;
+	terms?: Array<{ name: string; slug?: string }>;
+}
+
+interface WooVariationAttribute {
+	id?: number;
+	name: string;
+	option?: string;
+	value?: string | null;
+}
+
+interface WooProduct {
+	id: number;
+	name: string;
+	slug: string;
+	permalink: string;
+	type?: string;
+	short_description?: string;
+	description?: string;
+	prices: WooPrice;
+	images: WooImage[];
+	attributes?: WooAttribute[];
+	variations?: WooVariationSummary[];
+	has_options?: boolean;
+	is_purchasable?: boolean;
+	is_in_stock?: boolean;
+}
+
+interface WooVariationSummary {
+	id: number;
+	attributes: WooVariationAttribute[];
+}
+
+interface WooVariation extends WooVariationSummary {
+	images?: WooImage[];
+	prices?: WooPrice;
+	is_purchasable?: boolean;
+	is_in_stock?: boolean;
+}
+
+function plainText(description: string | undefined): string {
+	return (
+		description
+			?.replace(/<[^>]*>/g, ' ')
+			.replace(/&#8217;|&#x2019;|&rsquo;/gi, '’')
+			.replace(/\s+/g, ' ')
+			.trim() ?? ''
+	);
+}
+
+function formatPrice(prices: WooPrice): string | null {
+	const minorUnits = prices.currency_minor_unit;
+	const amountInMinorUnits = Number(prices.price);
+
+	if (!Number.isFinite(amountInMinorUnits) || prices.price === '') {
+		return null;
+	}
+
+	const amount = new Intl.NumberFormat('en-US', {
+		minimumFractionDigits: minorUnits,
+		maximumFractionDigits: minorUnits,
+	}).format(amountInMinorUnits / 10 ** minorUnits);
+
+	return `${prices.currency_prefix}${amount}${prices.currency_suffix}`;
+}
+
+function normalizeAttributeName(name: string): string {
+	return name.toLowerCase().replace(/^pa[_-]/, '').replace(/[^a-z0-9]/g, '');
+}
+
+function attributeFieldName(attribute: WooAttribute): string {
+	const key =
+		attribute.taxonomy ||
+		attribute.name
+			.toLowerCase()
+			.trim()
+			.replace(/[^a-z0-9]+/g, '-')
+			.replace(/^-|-$/g, '');
+	return `attribute_${key}`;
+}
+
+export async function getStaticPaths() {
+	function isRecord(value: unknown): value is Record<string, unknown> {
+		return typeof value === 'object' && value !== null;
+	}
+
+	function getVariationAttributeValue(
+		variationAttribute: WooVariationAttribute,
+		productAttributes: WooAttribute[],
+	): string | null {
+		const rawValue = variationAttribute.value ?? variationAttribute.option ?? null;
+		if (rawValue === null || rawValue === '') {
+			return rawValue;
+		}
+
+		const normalizeName = (name: string) =>
+			name.toLowerCase().replace(/^pa[_-]/, '').replace(/[^a-z0-9]/g, '');
+		const productAttribute = productAttributes.find(
+			(attribute) =>
+				(variationAttribute.id !== undefined &&
+					attribute.id !== undefined &&
+					variationAttribute.id === attribute.id) ||
+				normalizeName(variationAttribute.name) ===
+					normalizeName(attribute.taxonomy || attribute.name),
+		);
+		const term = productAttribute?.terms?.find(
+			(term) =>
+				term.slug?.toLowerCase() === rawValue.toLowerCase() ||
+				term.name.toLowerCase() === rawValue.toLowerCase(),
+		);
+
+		return term?.slug ?? rawValue;
+	}
+
+	function isWooPrice(value: unknown): value is WooPrice {
+		return (
+			isRecord(value) &&
+			typeof value.price === 'string' &&
+			typeof value.currency_minor_unit === 'number' &&
+			typeof value.currency_prefix === 'string' &&
+			typeof value.currency_suffix === 'string'
+		);
+	}
+
+	function isWooImage(value: unknown): value is WooImage {
+		return (
+			isRecord(value) &&
+			typeof value.src === 'string' &&
+			typeof value.alt === 'string' &&
+			(value.srcset === undefined || typeof value.srcset === 'string') &&
+			(value.sizes === undefined || typeof value.sizes === 'string')
+		);
+	}
+
+	function isWooAttribute(value: unknown): value is WooAttribute {
+		return (
+			isRecord(value) &&
+			(value.id === undefined || typeof value.id === 'number') &&
+			typeof value.name === 'string' &&
+			(value.taxonomy === undefined ||
+				value.taxonomy === null ||
+				typeof value.taxonomy === 'string') &&
+			(value.has_variations === undefined || typeof value.has_variations === 'boolean') &&
+			(value.terms === undefined ||
+				(Array.isArray(value.terms) &&
+					value.terms.every(
+						(term) =>
+							isRecord(term) &&
+							typeof term.name === 'string' &&
+							(term.slug === undefined || typeof term.slug === 'string'),
+					)))
+		);
+	}
+
+	function isWooProduct(value: unknown): value is WooProduct {
+		return (
+			isRecord(value) &&
+			typeof value.id === 'number' &&
+			typeof value.name === 'string' &&
+			typeof value.slug === 'string' &&
+			typeof value.permalink === 'string' &&
+			(value.type === undefined || typeof value.type === 'string') &&
+			isWooPrice(value.prices) &&
+			Array.isArray(value.images) &&
+			value.images.every(isWooImage) &&
+			(value.short_description === undefined || typeof value.short_description === 'string') &&
+			(value.description === undefined || typeof value.description === 'string') &&
+			(value.attributes === undefined ||
+				(Array.isArray(value.attributes) && value.attributes.every(isWooAttribute))) &&
+			(value.variations === undefined ||
+				(Array.isArray(value.variations) &&
+					value.variations.every(isWooVariationSummary))) &&
+			(value.has_options === undefined || typeof value.has_options === 'boolean') &&
+			(value.is_purchasable === undefined || typeof value.is_purchasable === 'boolean') &&
+			(value.is_in_stock === undefined || typeof value.is_in_stock === 'boolean')
+		);
+	}
+
+	function isWooProductList(value: unknown): value is WooProduct[] {
+		return Array.isArray(value) && value.every(isWooProduct);
+	}
+
+	function isWooVariationSummary(value: unknown): value is WooVariationSummary {
+		return (
+			isRecord(value) &&
+			typeof value.id === 'number' &&
+			Array.isArray(value.attributes) &&
+			value.attributes.every(
+				(attribute): attribute is WooVariationAttribute =>
+					isRecord(attribute) &&
+					(attribute.id === undefined || typeof attribute.id === 'number') &&
+					typeof attribute.name === 'string' &&
+					(attribute.option === undefined || typeof attribute.option === 'string') &&
+					(attribute.value === undefined ||
+						attribute.value === null ||
+						typeof attribute.value === 'string') &&
+					(attribute.option !== undefined || attribute.value !== undefined),
+			)
+		);
+	}
+
+	function isWooVariation(value: unknown): value is WooVariation {
+		return (
+			isWooVariationSummary(value) &&
+			(value.images === undefined ||
+				(Array.isArray(value.images) && value.images.every(isWooImage))) &&
+			(value.prices === undefined || isWooPrice(value.prices)) &&
+			(value.is_purchasable === undefined || typeof value.is_purchasable === 'boolean') &&
+			(value.is_in_stock === undefined || typeof value.is_in_stock === 'boolean')
+		);
+	}
+
+	function isWooVariationList(value: unknown): value is WooVariation[] {
+		return Array.isArray(value) && value.every(isWooVariation);
+	}
+
+	const wordpressBaseUrl = (
+		import.meta.env.PUBLIC_WORDPRESS_API_URL || 'http://host.docker.internal:8050'
+	).replace(/\/+$/, '');
+	const storeApiUrl = `${wordpressBaseUrl}/wp-json/wc/store/v1`;
+	const productsEndpoint = `${storeApiUrl}/products?per_page=100&orderby=popularity`;
+	const response = await fetch(productsEndpoint);
+	if (!response.ok) {
+		throw new Error(`WooCommerce returned HTTP ${response.status} for ${productsEndpoint}`);
+	}
+
+	const payload: unknown = await response.json();
+	if (!isWooProductList(payload)) {
+		throw new Error(`WooCommerce returned an invalid product list from ${productsEndpoint}`);
+	}
+
+	return Promise.all(
+		payload.map(async (listedProduct) => {
+			let product = listedProduct;
+			const mayHaveVariations =
+				product.type === 'variable' ||
+				product.has_options === true ||
+				product.attributes?.some((attribute) => attribute.has_variations) === true ||
+				(product.variations?.length ?? 0) > 0;
+
+			if (mayHaveVariations) {
+				const productEndpoint = `${storeApiUrl}/products/${product.id}`;
+				const productResponse = await fetch(productEndpoint);
+				if (!productResponse.ok) {
+					throw new Error(
+						`WooCommerce returned HTTP ${productResponse.status} for ${productEndpoint}`,
+					);
+				}
+
+				const productPayload: unknown = await productResponse.json();
+				if (!isWooProduct(productPayload)) {
+					throw new Error(`WooCommerce returned an invalid product from ${productEndpoint}`);
+				}
+				product = productPayload;
+			}
+
+			const declaredVariations = product.variations ?? [];
+			const variationAttributes = product.attributes?.filter(
+				(attribute) => attribute.has_variations !== false,
+			);
+			if (!product.has_options && !variationAttributes?.length && !declaredVariations.length) {
+				return {
+					params: { slug: product.slug },
+					props: { product, variations: [] as WooVariation[] },
+				};
+			}
+
+			const query = new URLSearchParams({ type: 'variation', per_page: '100' });
+			if (declaredVariations.length > 0) {
+				query.set('include', declaredVariations.map((variation) => variation.id).join(','));
+			} else {
+				query.set('parent', String(product.id));
+			}
+			const variationsEndpoint = `${storeApiUrl}/products?${query}`;
+			const variationsResponse = await fetch(variationsEndpoint);
+			if (!variationsResponse.ok) {
+				throw new Error(
+					`WooCommerce returned HTTP ${variationsResponse.status} for ${variationsEndpoint}`,
+				);
+			}
+
+			const variationsPayload: unknown = await variationsResponse.json();
+			if (!isWooVariationList(variationsPayload)) {
+				throw new Error(
+					`WooCommerce returned invalid product variations from ${variationsEndpoint}`,
+				);
+			}
+			const variationsById = new Map(
+				variationsPayload.map((variation) => [variation.id, variation]),
+			);
+			const missingVariationIds = declaredVariations
+				.filter((variation) => !variationsById.has(variation.id))
+				.map((variation) => variation.id);
+			if (missingVariationIds.length > 0) {
+				console.warn(
+					`WooCommerce did not return full details for variations ${missingVariationIds.join(', ')} of product ${product.id}; using the parent product's variation data.`,
+				);
+			}
+			if (declaredVariations.length === 0 && variationsPayload.length === 0) {
+				console.warn(
+					`WooCommerce returned no variations for variable product ${product.id} (${product.slug}).`,
+				);
+			}
+			const variationRecords: WooVariation[] =
+				declaredVariations.length > 0
+					? declaredVariations.map((variation) => {
+							const details = variationsById.get(variation.id);
+							return details
+								? {
+										...variation,
+										...details,
+										attributes:
+											details.attributes.length > 0
+												? details.attributes
+												: variation.attributes,
+									}
+								: variation;
+						})
+					: variationsPayload;
+			const variations = variationRecords.map((variation) => ({
+				...variation,
+				attributes: variation.attributes.map((attribute) => ({
+					...attribute,
+					value: getVariationAttributeValue(attribute, product.attributes ?? []),
+				})),
+			}));
+
+			return {
+				params: { slug: product.slug },
+				props: { product, variations },
+			};
+		}),
+	);
+}
+
+const { product, variations } = Astro.props;
+const productDescription =
+	plainText(product.short_description) ||
+	plainText(product.description) ||
+	'Details for this product are available in our store.';
+const productImages = product.images;
+const productPrice = formatPrice(product.prices);
+const variableAttributes =
+	product.attributes?.filter(
+		(attribute) =>
+			attribute.has_variations !== false &&
+			variations.some((variation) =>
+				variation.attributes.some(
+					(variationAttribute) =>
+						normalizeAttributeName(variationAttribute.name) ===
+						normalizeAttributeName(attribute.taxonomy || attribute.name),
+				),
+			),
+	) ?? [];
+const isVariableProduct = product.has_options === true || variableAttributes.length > 0;
+const isAvailable = product.is_purchasable !== false && product.is_in_stock !== false;
+---
+
+<StoreLayout title={`${product.name} | Store`}>
+	<main
+		class="mx-auto w-full max-w-7xl flex-grow px-6 py-10 md:px-8 md:py-12"
+		data-product-detail
+		data-variations={JSON.stringify(variations)}
+		data-variable-product={isVariableProduct}
+		data-product-available={isAvailable}
+		data-product-id={product.id}
+		data-product-slug={product.slug}
+		data-product-type={product.type ?? 'unknown'}
+		data-product-has-options={String(product.has_options ?? 'unknown')}
+		data-product-attributes={JSON.stringify(product.attributes ?? [])}
+		data-parent-variations={JSON.stringify(product.variations ?? [])}
+		data-variable-attributes={JSON.stringify(variableAttributes)}
+	>
+		<nav class="mb-8">
+			<a
+				class="inline-flex items-center gap-2 font-bold text-brand-blue transition-transform hover:-translate-x-1"
+				href="/"
+			>
+				<span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>
+				Back to Store
+			</a>
+		</nav>
+
+		<div class="grid grid-cols-1 items-start gap-10 lg:grid-cols-12 lg:gap-12">
+			<section class="lg:col-span-7" aria-label="Product images">
+				<div class="aspect-square overflow-hidden rounded-2xl bg-surface-container-low">
+					{productImages[0] ? (
+						<img
+							data-main-image
+							class="h-full w-full object-contain"
+							src={productImages[0].src}
+							alt={productImages[0].alt || product.name}
+							srcset={productImages[0].srcset}
+							sizes={productImages[0].sizes}
+						/>
+					) : (
+						<div class="flex h-full items-center justify-center p-8 text-center text-brand-text">
+							{product.name}
+						</div>
+					)}
+				</div>
+
+				{productImages.length > 0 && (
+					<div class="mt-4 grid grid-cols-4 gap-3">
+						{productImages.slice(0, 3).map((image, index) => (
+							<button
+								type="button"
+								class={`relative aspect-square overflow-hidden rounded-xl border-2 bg-surface-container-low transition-opacity hover:opacity-80 ${
+									index === 0 ? 'border-brand-blue' : 'border-transparent'
+								}`}
+								data-gallery-button
+								data-gallery-src={image.src}
+								data-gallery-alt={image.alt || product.name}
+								data-gallery-srcset={image.srcset || ''}
+								data-gallery-sizes={image.sizes || ''}
+								aria-label={`View image ${index + 1} of ${product.name}`}
+								aria-pressed={index === 0}
+							>
+								<img
+									class="h-full w-full object-contain"
+									src={image.src}
+									alt=""
+									loading="lazy"
+								/>
+							</button>
+						))}
+						{productImages.length > 3 && (
+							<button
+								type="button"
+								class="aspect-square rounded-xl bg-surface-container font-bold text-brand-blue transition-colors hover:bg-surface-container-high"
+								data-gallery-expand
+								aria-expanded="false"
+								aria-label={`Show ${productImages.length - 3} more product images`}
+							>
+								+{productImages.length - 3}
+							</button>
+						)}
+						{productImages.slice(3).map((image, index) => (
+							<button
+								type="button"
+								class="relative hidden aspect-square overflow-hidden rounded-xl border-2 border-transparent bg-surface-container-low transition-opacity hover:opacity-80"
+								data-gallery-button
+								data-gallery-extra
+								data-gallery-src={image.src}
+								data-gallery-alt={image.alt || product.name}
+								data-gallery-srcset={image.srcset || ''}
+								data-gallery-sizes={image.sizes || ''}
+								aria-label={`View image ${index + 4} of ${product.name}`}
+								aria-pressed="false"
+							>
+								<img class="h-full w-full object-contain" src={image.src} alt="" loading="lazy" />
+							</button>
+						))}
+					</div>
+				)}
+			</section>
+
+			<section class="space-y-7 lg:sticky lg:top-32 lg:col-span-5" aria-labelledby="product-name">
+				<div>
+					<h1
+						id="product-name"
+						class="mb-2 text-4xl font-black leading-tight tracking-tight text-on-surface lg:text-5xl"
+					>
+						{product.name}
+					</h1>
+					<p class="text-2xl font-bold text-brand-blue" data-product-price>
+						{productPrice ?? 'See product for pricing'}
+					</p>
+				</div>
+
+				<div class="flex items-start gap-4 rounded-xl border-l-4 border-brand-blue bg-brand-blue/10 p-5">
+					<span
+						class="material-symbols-outlined text-3xl text-brand-blue"
+						aria-hidden="true"
+					>
+						volunteer_activism
+					</span>
+					<div>
+						<p class="font-bold text-brand-blue">Your purchase makes a difference</p>
+						<p class="mt-1 text-sm text-brand-text">
+							100% of proceeds support our vocational training programs for individuals with intellectual disabilities.
+						</p>
+					</div>
+				</div>
+
+				<p class="leading-relaxed text-brand-text">{productDescription}</p>
+
+				{isVariableProduct && (
+					<div class="space-y-5">
+						{variableAttributes.length > 0 ? (
+							variableAttributes.map((attribute) => {
+								const fieldName = attributeFieldName(attribute);
+								const values = [
+									...new Set(
+										variations.flatMap((variation) =>
+											variation.attributes
+												.filter(
+													(variationAttribute) =>
+														normalizeAttributeName(variationAttribute.name) ===
+														normalizeAttributeName(attribute.taxonomy || attribute.name),
+												)
+												.map((variationAttribute) => variationAttribute.value)
+												.filter((value): value is string => value !== null && value !== ''),
+										),
+									),
+								].map((value) => ({
+									value,
+									label:
+										attribute.terms?.find(
+											(term) =>
+												term.slug === value ||
+												term.name.toLowerCase() === value.toLowerCase(),
+										)?.name ?? value,
+								}));
+
+								return (
+									<fieldset class="space-y-3">
+										<legend class="font-bold text-on-surface">Select {attribute.name}</legend>
+										<div class="flex flex-wrap gap-3">
+											{values.map((value) => (
+												<button
+													type="button"
+													class="min-h-14 min-w-14 rounded-xl border-2 border-outline-variant px-4 font-bold transition-colors hover:border-brand-blue focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-blue"
+													data-variation-option
+													data-option-attribute={fieldName}
+													data-option-value={value.value}
+													aria-pressed="false"
+												>
+													{value.label}
+												</button>
+											))}
+										</div>
+									</fieldset>
+								);
+							})
+						) : (
+							<p class="text-sm text-brand-text" role="status">
+								No product variations are currently available.
+							</p>
+						)}
+						<p class="text-sm text-brand-text" data-variation-status role="status" aria-live="polite">
+							{variableAttributes.length > 0
+								? 'Choose your options to continue.'
+								: 'Product options are currently unavailable.'}
+						</p>
+					</div>
+				)}
+
+				<form
+					class="flex flex-col gap-4 pt-2"
+					action={product.permalink}
+					method="get"
+					data-add-to-cart-form
+				>
+					<input type="hidden" name="add-to-cart" value={product.id} />
+					<input type="hidden" name="variation_id" value="0" data-variation-id />
+					{variableAttributes.map((attribute) => (
+						<input
+							type="hidden"
+							name={attributeFieldName(attribute)}
+							value=""
+							data-selected-attribute={attributeFieldName(attribute)}
+						/>
+					))}
+					<label class="flex items-center gap-3 text-sm font-bold text-on-surface">
+						Quantity
+						<input
+							class="w-20 rounded-lg border border-outline-variant px-3 py-2"
+							type="number"
+							name="quantity"
+							min="1"
+							value="1"
+						/>
+					</label>
+					<button
+						class="flex h-16 w-full items-center justify-center gap-3 rounded-full bg-brand-blue text-lg font-bold text-white shadow-lg transition-all hover:bg-brand-blue-container active:scale-95 disabled:cursor-not-allowed disabled:opacity-50"
+						type="submit"
+						disabled={!isAvailable || isVariableProduct}
+						data-add-to-cart-button
+					>
+						<span class="material-symbols-outlined" aria-hidden="true">shopping_cart</span>
+						Add to Cart
+					</button>
+					<button
+						class="h-16 w-full rounded-full border-2 border-brand-blue font-bold text-brand-blue transition-colors hover:bg-brand-blue/5"
+						type="button"
+						data-wishlist-button
+						aria-pressed="false"
+					>
+						Add to Wishlist
+					</button>
+				</form>
+
+				<div class="grid grid-cols-2 gap-4 border-t border-surface-variant pt-5 text-sm text-brand-text">
+					<div class="flex items-center gap-2">
+						<span class="material-symbols-outlined text-brand-blue" aria-hidden="true">local_shipping</span>
+						Fast Shipping
+					</div>
+					<div class="flex items-center gap-2">
+						<span class="material-symbols-outlined text-brand-blue" aria-hidden="true">volunteer_activism</span>
+						Community Impact
+					</div>
+				</div>
+			</section>
+		</div>
+
+		<section class="mt-20 space-y-8" aria-labelledby="movement-heading">
+			<div>
+				<h2 id="movement-heading" class="text-3xl font-bold text-on-surface">Join the Movement</h2>
+				<p class="mt-2 text-brand-text">Shop with purpose and help create more opportunities in our community.</p>
+			</div>
+			<div class="grid grid-cols-2 gap-4 md:grid-cols-4">
+				<div class="flex aspect-square flex-col items-center justify-center rounded-xl bg-surface-container-low p-6 text-center">
+					<span class="material-symbols-outlined mb-3 text-4xl text-brand-blue" aria-hidden="true">volunteer_activism</span>
+					<p class="font-bold text-on-surface">Your purchase supports vocational training</p>
+				</div>
+				<div class="flex aspect-square flex-col items-center justify-center rounded-xl bg-brand-blue p-6 text-center text-white">
+					<span class="material-symbols-outlined mb-3 text-4xl" aria-hidden="true">favorite</span>
+					<p class="font-bold">Every step makes a difference</p>
+				</div>
+				<div class="flex aspect-square flex-col items-center justify-center rounded-xl bg-surface-container-low p-6 text-center">
+					<span class="material-symbols-outlined mb-3 text-4xl text-brand-blue" aria-hidden="true">shopping_bag</span>
+					<p class="font-bold text-on-surface">{product.name}</p>
+				</div>
+				<div class="flex aspect-square flex-col items-center justify-center rounded-xl bg-brand-yellow-fixed p-6 text-center">
+					<span class="material-symbols-outlined mb-3 text-4xl text-brand-blue" aria-hidden="true">groups</span>
+					<p class="font-bold text-on-surface">Thank you for being part of our community</p>
+				</div>
+			</div>
+		</section>
+	</main>
+</StoreLayout>
+
+<script>
+	interface VariationOption {
+		id: number;
+		attributes: Array<{
+			id?: number;
+			name: string;
+			option?: string;
+			value: string | null;
+		}>;
+		images?: Array<{ src: string; alt: string; srcset?: string; sizes?: string }>;
+		prices?: {
+			price: string;
+			currency_minor_unit: number;
+			currency_prefix: string;
+			currency_suffix: string;
+		};
+		is_purchasable?: boolean;
+		is_in_stock?: boolean;
+	}
+
+	function normalizeAttributeName(name: string): string {
+		return name.toLowerCase().replace(/^pa[_-]/, '').replace(/[^a-z0-9]/g, '');
+	}
+
+	const detail = document.querySelector<HTMLElement>('[data-product-detail]');
+	const form = detail?.querySelector<HTMLFormElement>('[data-add-to-cart-form]');
+	const addButton = form?.querySelector<HTMLButtonElement>('[data-add-to-cart-button]');
+	const variationId = form?.querySelector<HTMLInputElement>('[data-variation-id]');
+	const priceElement = detail?.querySelector<HTMLElement>('[data-product-price]');
+	const mainImage = detail?.querySelector<HTMLImageElement>('[data-main-image]');
+	const variationStatus = detail?.querySelector<HTMLElement>('[data-variation-status]');
+	const options = [...(detail?.querySelectorAll<HTMLButtonElement>('[data-variation-option]') ?? [])];
+	const selectedAttributes = [
+		...(form?.querySelectorAll<HTMLInputElement>('[data-selected-attribute]') ?? []),
+	];
+	const variations = JSON.parse(detail?.dataset.variations ?? '[]') as VariationOption[];
+	const variableProduct = detail?.dataset.variableProduct === 'true';
+	const productAvailable = detail?.dataset.productAvailable === 'true';
+	const originalPrice = priceElement?.textContent ?? '';
+	const originalImage = mainImage
+		? {
+				src: mainImage.src,
+				alt: mainImage.alt,
+				srcset: mainImage.getAttribute('srcset') ?? '',
+				sizes: mainImage.getAttribute('sizes') ?? '',
+			}
+		: undefined;
+	let gallerySelection = originalImage;
+
+	function showImage(image: { src: string; alt: string; srcset?: string; sizes?: string } | undefined) {
+		if (!mainImage || !image) return;
+		mainImage.src = image.src;
+		mainImage.alt = image.alt;
+		if (image.srcset) mainImage.setAttribute('srcset', image.srcset);
+		else mainImage.removeAttribute('srcset');
+		if (image.sizes) mainImage.setAttribute('sizes', image.sizes);
+		else mainImage.removeAttribute('sizes');
+	}
+
+	function formatVariationPrice(variation: VariationOption): string | undefined {
+		const prices = variation.prices;
+		if (!prices || !Number.isFinite(Number(prices.price)) || prices.price === '') return;
+		const amount = new Intl.NumberFormat('en-US', {
+			minimumFractionDigits: prices.currency_minor_unit,
+			maximumFractionDigits: prices.currency_minor_unit,
+		}).format(Number(prices.price) / 10 ** prices.currency_minor_unit);
+		return `${prices.currency_prefix}${amount}${prices.currency_suffix}`;
+	}
+
+	function updateVariation() {
+		if (!variableProduct || !form || !addButton || !variationId) return;
+		const chosen = new Map<string, string>();
+		for (const option of options) {
+			if (option.getAttribute('aria-pressed') === 'true') {
+				chosen.set(option.dataset.optionAttribute ?? '', option.dataset.optionValue ?? '');
+			}
+		}
+
+		for (const input of selectedAttributes) {
+			input.value = chosen.get(input.dataset.selectedAttribute ?? '') ?? '';
+		}
+
+		const complete = selectedAttributes.length > 0 && selectedAttributes.every((input) => input.value);
+		const matchingVariations = complete
+			? variations.filter((candidate) =>
+					candidate.attributes.every((attribute) => {
+						const selected = [...chosen.entries()].find(
+							([field]) => normalizeAttributeName(field.replace(/^attribute_/, '')) ===
+								normalizeAttributeName(attribute.name),
+						);
+						return (
+							selected !== undefined &&
+							(attribute.value === null ||
+								attribute.value === '' ||
+								selected[1] === attribute.value)
+						);
+					}),
+				)
+			: [];
+		const variation = matchingVariations.sort(
+			(left, right) =>
+				right.attributes.filter(
+					(attribute) => attribute.value !== null && attribute.value !== '',
+				).length -
+				left.attributes.filter(
+					(attribute) => attribute.value !== null && attribute.value !== '',
+				).length,
+		)[0];
+
+		if (!variation) {
+			variationId.value = '0';
+			addButton.disabled = true;
+			if (priceElement) priceElement.textContent = originalPrice;
+			if (variationStatus) {
+				variationStatus.textContent = complete
+					? 'That combination is unavailable. Please choose another option.'
+					: 'Choose your options to continue.';
+			}
+			showImage(gallerySelection);
+			return;
+		}
+
+		variationId.value = String(variation.id);
+		for (const input of selectedAttributes) {
+			const variationAttribute = variation.attributes.find(
+				(attribute) =>
+					normalizeAttributeName(input.dataset.selectedAttribute?.replace(/^attribute_/, '') ?? '') ===
+					normalizeAttributeName(attribute.name),
+			);
+			input.value = variationAttribute?.value ?? '';
+		}
+		const canPurchase = variation.is_purchasable !== false && variation.is_in_stock !== false;
+		addButton.disabled = !canPurchase;
+		if (variationStatus) {
+			variationStatus.textContent = canPurchase ? '' : 'This option is currently out of stock.';
+		}
+		const variationPrice = formatVariationPrice(variation);
+		if (variationPrice && priceElement) priceElement.textContent = variationPrice;
+		showImage(variation.images?.[0] ?? gallerySelection);
+	}
+
+	for (const option of options) {
+		option.addEventListener('click', () => {
+			const fieldName = option.dataset.optionAttribute ?? '';
+			for (const sibling of options.filter((item) => item.dataset.optionAttribute === fieldName)) {
+				const selected = sibling === option;
+				sibling.setAttribute('aria-pressed', String(selected));
+				sibling.classList.toggle('border-brand-blue', selected);
+				sibling.classList.toggle('bg-brand-blue/10', selected);
+				sibling.classList.toggle('text-brand-blue', selected);
+				sibling.classList.toggle('border-outline-variant', !selected);
+			}
+			updateVariation();
+		});
+	}
+
+	for (const button of detail?.querySelectorAll<HTMLButtonElement>('[data-gallery-button]') ?? []) {
+		button.addEventListener('click', () => {
+			gallerySelection = {
+				src: button.dataset.gallerySrc ?? '',
+				alt: button.dataset.galleryAlt ?? '',
+				srcset: button.dataset.gallerySrcset ?? '',
+				sizes: button.dataset.gallerySizes ?? '',
+			};
+			showImage(gallerySelection);
+			for (const galleryButton of detail?.querySelectorAll<HTMLButtonElement>('[data-gallery-button]') ?? []) {
+				const selected = galleryButton === button;
+				galleryButton.setAttribute('aria-pressed', String(selected));
+				galleryButton.classList.toggle('border-brand-blue', selected);
+				galleryButton.classList.toggle('border-transparent', !selected);
+			}
+		});
+	}
+
+	const galleryExpandButton = detail?.querySelector<HTMLButtonElement>('[data-gallery-expand]');
+	galleryExpandButton?.addEventListener('click', () => {
+		for (const imageButton of detail?.querySelectorAll<HTMLButtonElement>('[data-gallery-extra]') ?? []) {
+			imageButton.classList.remove('hidden');
+		}
+		galleryExpandButton.hidden = true;
+	});
+
+	const wishlistButton = detail?.querySelector<HTMLButtonElement>('[data-wishlist-button]');
+	wishlistButton?.addEventListener('click', () => {
+		const selected = wishlistButton.getAttribute('aria-pressed') !== 'true';
+		wishlistButton.setAttribute('aria-pressed', String(selected));
+		wishlistButton.textContent = selected ? 'Added to Wishlist' : 'Add to Wishlist';
+	});
+
+	if (variableProduct && options.length === 0 && addButton) addButton.disabled = true;
+	if (!variableProduct && addButton) addButton.disabled = !productAvailable;
+</script>

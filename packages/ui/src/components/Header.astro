@@ -21,7 +21,7 @@ function formatUrl(path: string, currentIsStore: boolean): string {
 
   let cleanPath = trimmedPath.startsWith('/') ? trimmedPath : `/${trimmedPath}`;
 
-  const isStoreLink = cleanPath.startsWith('/store') || cleanPath.startsWith('/products') || cleanPath.startsWith('/cart');
+  const isStoreLink = cleanPath.startsWith('/store') || cleanPath.startsWith('/products') || cleanPath.startsWith('/product/') || cleanPath.startsWith('/cart');
 
   if (isStoreLink) {
     if (cleanPath === '/store') {

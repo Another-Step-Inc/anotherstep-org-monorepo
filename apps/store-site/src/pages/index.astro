@@ -5,6 +5,7 @@ import '../styles/global.css';
 interface WooProduct {
 	id: number;
 	name: string;
+	slug: string;
 	short_description?: string;
 	description?: string;
 	categories?: WooCategory[];
@@ -28,6 +29,7 @@ interface WooCategory {
 interface StoreProduct {
 	id: number;
 	name: string;
+	slug: string;
 	description: string;
 	categories: WooCategory[];
 	price: string | null;
@@ -46,6 +48,7 @@ function isWooProduct(value: unknown): value is WooProduct {
 		isRecord(value) &&
 		typeof value.id === 'number' &&
 		typeof value.name === 'string' &&
+		typeof value.slug === 'string' &&
 		typeof value.permalink === 'string' &&
 		typeof value.on_sale === 'boolean' &&
 		isRecord(value.prices) &&
@@ -138,6 +141,7 @@ try {
 	products = payload.map((product) => ({
 		id: product.id,
 		name: product.name,
+		slug: product.slug,
 		categories: product.categories ?? [],
 		description:
 			plainText(product.short_description) ||
@@ -396,7 +400,7 @@ try {
 									{product.price ?? 'See product'}
 								</span>
 								<a
-									href={product.permalink}
+									href={`/product/${encodeURIComponent(product.slug)}`}
 									class="flex items-center gap-2 rounded-full bg-brand-blue px-6 py-3 font-bold text-on-brand-blue transition-all hover:bg-brand-blue-container active:scale-95"
 								>
 									<span class="material-symbols-outlined text-sm" aria-hidden="true">add_shopping_cart</span>
