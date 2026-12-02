@@ -1,0 +1,972 @@
+---
+import StoreLayout from '../layouts/StoreLayout.astro';
+import '../styles/global.css';
+
+const browserWordPressBaseUrl = (
+	import.meta.env.PUBLIC_WORDPRESS_STORE_URL ||
+	import.meta.env.PUBLIC_WORDPRESS_API_URL ||
+	'http://host.docker.internal:8050'
+).replace(/\/+$/, '');
+const storeApiUrl = `${browserWordPressBaseUrl}/wp-json/wc/store/v1`;
+---
+
+<StoreLayout title="Checkout">
+	<main
+		class="mx-auto max-w-7xl px-6 py-12 md:py-20"
+		data-checkout
+		data-store-api-url={storeApiUrl}
+	>
+		<div class="mb-10 flex flex-wrap items-center justify-between gap-4">
+			<h1 class="text-5xl font-bold tracking-tight text-brand-blue md:text-6xl">Checkout</h1>
+			<a
+				class="inline-flex items-center gap-2 font-bold text-brand-blue hover:underline"
+				href="/cart"
+			>
+				<span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>
+				Back to cart
+			</a>
+		</div>
+
+		<p class="mb-8 text-brand-text" data-checkout-status role="status" aria-live="polite">
+			Loading secure checkout…
+		</p>
+
+		<div class="grid grid-cols-1 items-start gap-12 lg:grid-cols-12" data-checkout-content>
+			<section class="space-y-8 lg:col-span-8" aria-label="Checkout details">
+				<form data-checkout-form class="space-y-8 rounded-xl bg-surface-container-lowest p-6 shadow-[0_16px_32px_0_rgba(0,0,0,0.04)] md:p-8">
+					<section aria-labelledby="contact-heading" class="space-y-5">
+						<div>
+							<h2 id="contact-heading" class="text-2xl font-bold text-on-surface">
+								Contact information
+							</h2>
+							<p class="mt-1 text-sm text-brand-text">We’ll send your order confirmation here.</p>
+						</div>
+						<label class="block space-y-2 text-sm font-bold text-on-surface" for="billing_email">
+							Email address
+							<input
+								class="checkout-input"
+								id="billing_email"
+								name="email"
+								type="email"
+								autocomplete="email"
+								required
+								data-billing-field="email"
+							/>
+						</label>
+					</section>
+
+					<section aria-labelledby="billing-heading" class="space-y-5 border-t border-outline-variant/40 pt-8">
+						<div>
+							<h2 id="billing-heading" class="text-2xl font-bold text-on-surface">
+								Billing address
+							</h2>
+							<p class="mt-1 text-sm text-brand-text">Enter the address associated with your payment.</p>
+						</div>
+						<div class="grid gap-5 sm:grid-cols-2">
+							<label class="space-y-2 text-sm font-bold text-on-surface">
+								First name
+								<input class="checkout-input" name="first_name" autocomplete="given-name" required data-billing-field="first_name" />
+							</label>
+							<label class="space-y-2 text-sm font-bold text-on-surface">
+								Last name
+								<input class="checkout-input" name="last_name" autocomplete="family-name" required data-billing-field="last_name" />
+							</label>
+							<label class="space-y-2 text-sm font-bold text-on-surface sm:col-span-2">
+								Company <span class="font-normal text-brand-text">(optional)</span>
+								<input class="checkout-input" name="company" autocomplete="organization" data-billing-field="company" />
+							</label>
+							<label class="space-y-2 text-sm font-bold text-on-surface sm:col-span-2">
+								Address
+								<input class="checkout-input" name="address_1" autocomplete="address-line1" required data-billing-field="address_1" />
+							</label>
+							<label class="space-y-2 text-sm font-bold text-on-surface sm:col-span-2">
+								Apartment, suite, etc. <span class="font-normal text-brand-text">(optional)</span>
+								<input class="checkout-input" name="address_2" autocomplete="address-line2" data-billing-field="address_2" />
+							</label>
+							<label class="space-y-2 text-sm font-bold text-on-surface">
+								City
+								<input class="checkout-input" name="city" autocomplete="address-level2" required data-billing-field="city" />
+							</label>
+							<label class="space-y-2 text-sm font-bold text-on-surface">
+								State / Province
+								<input class="checkout-input" name="state" autocomplete="address-level1" data-billing-field="state" />
+							</label>
+							<label class="space-y-2 text-sm font-bold text-on-surface">
+								ZIP / Postal code
+								<input class="checkout-input" name="postcode" autocomplete="postal-code" required data-billing-field="postcode" />
+							</label>
+							<label class="space-y-2 text-sm font-bold text-on-surface">
+								Country code
+								<input
+									class="checkout-input uppercase"
+									name="country"
+									autocomplete="country"
+									placeholder="US"
+									maxlength="2"
+									required
+									data-billing-field="country"
+								/>
+								<span class="block text-xs font-normal text-brand-text">Use the two-letter country code, such as US or CA.</span>
+							</label>
+							<label class="space-y-2 text-sm font-bold text-on-surface sm:col-span-2">
+								Phone <span class="font-normal text-brand-text">(optional)</span>
+								<input class="checkout-input" name="phone" type="tel" autocomplete="tel" data-billing-field="phone" />
+							</label>
+						</div>
+					</section>
+
+					<section class="border-t border-outline-variant/40 pt-8">
+						<label class="flex items-start gap-3 text-sm font-bold text-on-surface">
+							<input class="mt-1 h-5 w-5 accent-brand-blue" type="checkbox" checked data-same-shipping />
+							<span>Ship to my billing address</span>
+						</label>
+						<div class="mt-6 hidden space-y-5" data-shipping-address>
+							<div>
+								<h2 class="text-2xl font-bold text-on-surface">Shipping address</h2>
+								<p class="mt-1 text-sm text-brand-text">Where should we send your order?</p>
+							</div>
+							<div class="grid gap-5 sm:grid-cols-2">
+								<label class="space-y-2 text-sm font-bold text-on-surface">
+									First name
+									<input class="checkout-input" name="first_name" autocomplete="shipping given-name" data-shipping-field="first_name" />
+								</label>
+								<label class="space-y-2 text-sm font-bold text-on-surface">
+									Last name
+									<input class="checkout-input" name="last_name" autocomplete="shipping family-name" data-shipping-field="last_name" />
+								</label>
+								<label class="space-y-2 text-sm font-bold text-on-surface sm:col-span-2">
+									Company <span class="font-normal text-brand-text">(optional)</span>
+									<input class="checkout-input" name="company" autocomplete="shipping organization" data-shipping-field="company" />
+								</label>
+								<label class="space-y-2 text-sm font-bold text-on-surface sm:col-span-2">
+									Address
+									<input class="checkout-input" name="address_1" autocomplete="shipping address-line1" data-shipping-field="address_1" />
+								</label>
+								<label class="space-y-2 text-sm font-bold text-on-surface sm:col-span-2">
+									Apartment, suite, etc. <span class="font-normal text-brand-text">(optional)</span>
+									<input class="checkout-input" name="address_2" autocomplete="shipping address-line2" data-shipping-field="address_2" />
+								</label>
+								<label class="space-y-2 text-sm font-bold text-on-surface">
+									City
+									<input class="checkout-input" name="city" autocomplete="shipping address-level2" data-shipping-field="city" />
+								</label>
+								<label class="space-y-2 text-sm font-bold text-on-surface">
+									State / Province
+									<input class="checkout-input" name="state" autocomplete="shipping address-level1" data-shipping-field="state" />
+								</label>
+								<label class="space-y-2 text-sm font-bold text-on-surface">
+									ZIP / Postal code
+									<input class="checkout-input" name="postcode" autocomplete="shipping postal-code" data-shipping-field="postcode" />
+								</label>
+								<label class="space-y-2 text-sm font-bold text-on-surface">
+									Country code
+									<input class="checkout-input uppercase" name="country" autocomplete="shipping country" placeholder="US" maxlength="2" data-shipping-field="country" />
+								</label>
+								<label class="space-y-2 text-sm font-bold text-on-surface sm:col-span-2">
+									Phone <span class="font-normal text-brand-text">(optional)</span>
+									<input class="checkout-input" name="phone" type="tel" autocomplete="shipping tel" data-shipping-field="phone" />
+								</label>
+							</div>
+						</div>
+					</section>
+
+					<div class="border-t border-outline-variant/40 pt-8">
+						<label class="block space-y-2 text-sm font-bold text-on-surface" for="customer_note">
+							Order note <span class="font-normal text-brand-text">(optional)</span>
+							<textarea
+								class="checkout-input min-h-24"
+								id="customer_note"
+								name="customer_note"
+								maxlength="500"
+								data-customer-note
+							></textarea>
+						</label>
+					</div>
+
+					<button
+						class="flex h-14 w-full items-center justify-center gap-2 rounded-full bg-brand-blue text-lg font-bold text-white shadow-lg transition-all hover:bg-brand-blue-container active:scale-95 disabled:cursor-not-allowed disabled:opacity-50"
+						type="button"
+						data-review-button
+						disabled
+					>
+						Review delivery &amp; payment
+						<span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span>
+					</button>
+
+					<section class="hidden space-y-8 border-t border-outline-variant/40 pt-8" data-checkout-review>
+						<div class="space-y-4" data-shipping-options-section>
+							<div>
+								<h2 class="text-2xl font-bold text-on-surface">Delivery method</h2>
+								<p class="mt-1 text-sm text-brand-text">Choose how you’d like your order shipped.</p>
+							</div>
+							<div class="space-y-3" data-shipping-options></div>
+						</div>
+						<div class="space-y-4">
+							<div>
+								<h2 class="text-2xl font-bold text-on-surface">Payment method</h2>
+								<p class="mt-1 text-sm text-brand-text">Your payment is securely processed by WooCommerce.</p>
+							</div>
+							<div class="space-y-3" data-payment-options></div>
+						</div>
+						<button
+							class="flex h-14 w-full items-center justify-center gap-2 rounded-full bg-brand-blue text-lg font-bold text-white shadow-lg transition-all hover:bg-brand-blue-container active:scale-95 disabled:cursor-not-allowed disabled:opacity-50"
+							type="button"
+							data-place-order
+							disabled
+						>
+							Place order
+							<span class="material-symbols-outlined" aria-hidden="true">lock</span>
+						</button>
+					</section>
+				</form>
+			</section>
+
+			<aside class="lg:col-span-4" aria-labelledby="checkout-summary-heading">
+				<div class="space-y-6 rounded-xl bg-surface-container-low p-8 lg:sticky lg:top-32">
+					<h2 id="checkout-summary-heading" class="text-2xl font-bold text-on-surface">
+						Order Summary
+					</h2>
+					<div class="space-y-4" data-checkout-items>
+						<p class="text-sm text-brand-text">Loading your items…</p>
+					</div>
+					<div class="space-y-4 border-t border-outline-variant/30 pt-6">
+						<div class="flex justify-between text-on-surface-variant">
+							<span>Subtotal</span>
+							<span class="font-bold text-on-surface" data-checkout-subtotal>—</span>
+						</div>
+						<div class="flex justify-between text-on-surface-variant">
+							<span>Shipping</span>
+							<span class="font-bold text-brand-blue" data-checkout-shipping>—</span>
+						</div>
+						<div class="flex justify-between text-on-surface-variant" data-tax-row>
+							<span>Tax</span>
+							<span class="font-bold text-on-surface" data-checkout-tax>—</span>
+						</div>
+						<div class="flex justify-between items-center border-t border-outline-variant/30 pt-5">
+							<span class="text-xl font-bold">Total</span>
+							<span class="text-3xl font-black text-brand-blue" data-checkout-total>—</span>
+						</div>
+					</div>
+					<div class="flex items-center justify-center gap-3 pt-2">
+						<span class="material-symbols-outlined text-on-surface-variant" aria-hidden="true">lock</span>
+						<span class="text-sm font-medium text-on-surface-variant">Secure checkout powered by WooCommerce</span>
+					</div>
+				</div>
+			</aside>
+		</div>
+		<section class="hidden rounded-xl bg-surface-container-lowest p-8 text-center shadow" data-order-complete>
+			<span class="material-symbols-outlined mb-4 text-6xl text-brand-blue" aria-hidden="true">check_circle</span>
+			<h2 class="mb-3 text-3xl font-bold text-on-surface">Thank you for your order!</h2>
+			<p class="mb-2 text-brand-text" data-order-confirmation></p>
+			<a class="mt-6 inline-flex h-12 items-center justify-center rounded-full bg-brand-blue px-8 font-bold text-white hover:bg-brand-blue-container" href="/">
+				Continue shopping
+			</a>
+		</section>
+	</main>
+</StoreLayout>
+
+<script>
+	interface Money {
+		currency_minor_unit: number;
+		currency_prefix: string;
+		currency_suffix: string;
+	}
+
+	interface CheckoutItem {
+		key: string;
+		name: string;
+		quantity: number;
+		prices: { price: string };
+		totals: { line_total: string };
+		images?: Array<{ src: string; alt: string }>;
+	}
+
+	interface ShippingRate {
+		rate_id: string;
+		name: string;
+		price: string;
+		selected?: boolean;
+		currency_minor_unit?: number;
+		currency_prefix?: string;
+		currency_suffix?: string;
+	}
+
+	interface ShippingPackage {
+		package_id: number;
+		name?: string;
+		shipping_rates: ShippingRate[];
+	}
+
+	interface StoreCart {
+		items: CheckoutItem[];
+		payment_methods: string[];
+		shipping_rates: ShippingPackage[];
+		needs_payment: boolean;
+		needs_shipping: boolean;
+		totals: Money & {
+			total_items: string;
+			total_shipping: string | null;
+			total_tax: string;
+			total_price: string;
+		};
+	}
+
+	interface Address {
+		first_name: string;
+		last_name: string;
+		company: string;
+		address_1: string;
+		address_2: string;
+		city: string;
+		state: string;
+		postcode: string;
+		country: string;
+		email?: string;
+		phone: string;
+	}
+
+	interface CheckoutData {
+		billing_address: Partial<Address>;
+		shipping_address: Partial<Address>;
+	}
+
+	interface CheckoutResult {
+		order_id?: number;
+		order_number?: string;
+		status?: string;
+		payment_result?: { redirect_url?: string; payment_status?: string } | null;
+	}
+
+	function isRecord(value: unknown): value is Record<string, unknown> {
+		return typeof value === 'object' && value !== null;
+	}
+
+	function isCartItem(value: unknown): value is CheckoutItem {
+		return (
+			isRecord(value) &&
+			typeof value.key === 'string' &&
+			typeof value.name === 'string' &&
+			typeof value.quantity === 'number' &&
+			isRecord(value.prices) &&
+			typeof value.prices.price === 'string' &&
+			isRecord(value.totals) &&
+			typeof value.totals.line_total === 'string' &&
+			(value.images === undefined ||
+				(Array.isArray(value.images) &&
+					value.images.every(
+						(image) =>
+							isRecord(image) &&
+							typeof image.src === 'string' &&
+							typeof image.alt === 'string',
+					)))
+		);
+	}
+
+	function isShippingRate(value: unknown): value is ShippingRate {
+		return (
+			isRecord(value) &&
+			typeof value.rate_id === 'string' &&
+			typeof value.name === 'string' &&
+			typeof value.price === 'string' &&
+			(value.selected === undefined || typeof value.selected === 'boolean') &&
+			(value.currency_minor_unit === undefined ||
+				typeof value.currency_minor_unit === 'number') &&
+			(value.currency_prefix === undefined || typeof value.currency_prefix === 'string') &&
+			(value.currency_suffix === undefined || typeof value.currency_suffix === 'string')
+		);
+	}
+
+	function isShippingPackage(value: unknown): value is ShippingPackage {
+		return (
+			isRecord(value) &&
+			typeof value.package_id === 'number' &&
+			(value.name === undefined || typeof value.name === 'string') &&
+			Array.isArray(value.shipping_rates) &&
+			value.shipping_rates.every(isShippingRate)
+		);
+	}
+
+	function isStoreCart(value: unknown): value is StoreCart {
+		return (
+			isRecord(value) &&
+			Array.isArray(value.items) &&
+			value.items.every(isCartItem) &&
+			Array.isArray(value.payment_methods) &&
+			value.payment_methods.every((method) => typeof method === 'string') &&
+			Array.isArray(value.shipping_rates) &&
+			value.shipping_rates.every(isShippingPackage) &&
+			typeof value.needs_payment === 'boolean' &&
+			typeof value.needs_shipping === 'boolean' &&
+			isRecord(value.totals) &&
+			typeof value.totals.currency_minor_unit === 'number' &&
+			Number.isSafeInteger(value.totals.currency_minor_unit) &&
+			value.totals.currency_minor_unit >= 0 &&
+			value.totals.currency_minor_unit <= 100 &&
+			typeof value.totals.currency_prefix === 'string' &&
+			typeof value.totals.currency_suffix === 'string' &&
+			typeof value.totals.total_items === 'string' &&
+			(value.totals.total_shipping === null ||
+				typeof value.totals.total_shipping === 'string') &&
+			typeof value.totals.total_tax === 'string' &&
+			typeof value.totals.total_price === 'string'
+		);
+	}
+
+	function isAddress(value: unknown): value is Partial<Address> {
+		return isRecord(value) && Object.values(value).every((field) => typeof field === 'string');
+	}
+
+	function isCheckoutData(value: unknown): value is CheckoutData {
+		return (
+			isRecord(value) &&
+			isAddress(value.billing_address) &&
+			isAddress(value.shipping_address)
+		);
+	}
+
+	function isCheckoutResult(value: unknown): value is CheckoutResult {
+		return (
+			isRecord(value) &&
+			(value.order_id === undefined || typeof value.order_id === 'number') &&
+			(value.order_number === undefined || typeof value.order_number === 'string') &&
+			(value.status === undefined || typeof value.status === 'string') &&
+			(value.payment_result === undefined ||
+				value.payment_result === null ||
+				(isRecord(value.payment_result) &&
+					(value.payment_result.redirect_url === undefined ||
+						typeof value.payment_result.redirect_url === 'string') &&
+					(value.payment_result.payment_status === undefined ||
+						typeof value.payment_result.payment_status === 'string')))
+		);
+	}
+
+	const root = document.querySelector<HTMLElement>('[data-checkout]');
+	const status = root?.querySelector<HTMLElement>('[data-checkout-status]');
+	const content = root?.querySelector<HTMLElement>('[data-checkout-content]');
+	const itemsElement = root?.querySelector<HTMLElement>('[data-checkout-items]');
+	const subtotalElement = root?.querySelector<HTMLElement>('[data-checkout-subtotal]');
+	const shippingElement = root?.querySelector<HTMLElement>('[data-checkout-shipping]');
+	const taxElement = root?.querySelector<HTMLElement>('[data-checkout-tax]');
+	const totalElement = root?.querySelector<HTMLElement>('[data-checkout-total]');
+	const taxRow = root?.querySelector<HTMLElement>('[data-tax-row]');
+	const reviewButton = root?.querySelector<HTMLButtonElement>('[data-review-button]');
+	const reviewSection = root?.querySelector<HTMLElement>('[data-checkout-review]');
+	const shippingSection = root?.querySelector<HTMLElement>('[data-shipping-options-section]');
+	const shippingOptions = root?.querySelector<HTMLElement>('[data-shipping-options]');
+	const paymentOptions = root?.querySelector<HTMLElement>('[data-payment-options]');
+	const placeOrderButton = root?.querySelector<HTMLButtonElement>('[data-place-order]');
+	const sameShippingCheckbox = root?.querySelector<HTMLInputElement>('[data-same-shipping]');
+	const shippingAddressSection = root?.querySelector<HTMLElement>('[data-shipping-address]');
+	const orderComplete = root?.querySelector<HTMLElement>('[data-order-complete]');
+	const orderConfirmation = root?.querySelector<HTMLElement>('[data-order-confirmation]');
+	const cartStorageKey = 'anotherstep-woo-store-api-url';
+	let storeApiUrl: string | undefined;
+	let storeApiNonce: string | null = null;
+	let cart: StoreCart | undefined;
+	let checkoutData: CheckoutData | undefined;
+	let loading = false;
+
+	function setStatus(message: string, isError = false): void {
+		if (!status) return;
+		status.textContent = message;
+		status.setAttribute('role', isError ? 'alert' : 'status');
+		status.classList.toggle('text-secondary', isError);
+	}
+
+	function formatMoney(minorUnits: string, money: Money): string {
+		const amount = Number(minorUnits);
+		if (!Number.isFinite(amount)) throw new Error('WooCommerce returned an invalid price.');
+		const digits = money.currency_minor_unit;
+		const formatted = (amount / 10 ** digits).toLocaleString(undefined, {
+			minimumFractionDigits: digits,
+			maximumFractionDigits: digits,
+		});
+		return `${money.currency_prefix}${formatted}${money.currency_suffix}`;
+	}
+
+	function addressFromFields(kind: 'billing' | 'shipping'): Address {
+		const fields = [
+			...(root?.querySelectorAll<HTMLInputElement>(`[data-${kind}-field]`) ?? []),
+		];
+		const address: Record<string, string> = {};
+		for (const field of fields) {
+			const key = field.dataset[`${kind}Field`];
+			if (key) address[key] = field.value.trim();
+		}
+		return address as Address;
+	}
+
+	function currentShippingAddress(billing: Address): Address {
+		if (!sameShippingCheckbox?.checked) return addressFromFields('shipping');
+		const shippingAddress = { ...billing };
+		delete shippingAddress.email;
+		return shippingAddress;
+	}
+
+	function fillAddressFields(kind: 'billing' | 'shipping', address: Partial<Address>): void {
+		for (const field of root?.querySelectorAll<HTMLInputElement>(`[data-${kind}-field]`) ?? []) {
+			const key = field.dataset[`${kind}Field`] as keyof Address | undefined;
+			if (key && typeof address[key] === 'string') field.value = address[key];
+		}
+	}
+
+	function renderItems(): void {
+		if (!cart || !itemsElement) return;
+		itemsElement.replaceChildren();
+		for (const item of cart.items) {
+			const row = document.createElement('div');
+			row.className = 'flex items-center gap-4';
+			const image = item.images?.[0];
+			if (image) {
+				const img = document.createElement('img');
+				img.className = 'h-16 w-16 rounded-lg bg-white object-cover';
+				img.src = image.src;
+				img.alt = image.alt || item.name;
+				row.append(img);
+			}
+			const details = document.createElement('div');
+			details.className = 'min-w-0 flex-grow';
+			const name = document.createElement('p');
+			name.className = 'font-bold text-on-surface';
+			name.textContent = item.name;
+			const quantity = document.createElement('p');
+			quantity.className = 'text-sm text-on-surface-variant';
+			quantity.textContent = `Quantity: ${item.quantity}`;
+			details.append(name, quantity);
+			const lineTotal = document.createElement('p');
+			lineTotal.className = 'font-bold text-on-surface';
+			lineTotal.textContent = formatMoney(item.totals.line_total, cart.totals);
+			row.append(details, lineTotal);
+			itemsElement.append(row);
+		}
+		if (cart.items.length === 0) {
+			const empty = document.createElement('p');
+			empty.className = 'text-sm text-brand-text';
+			empty.textContent = 'Your cart is empty.';
+			itemsElement.append(empty);
+		}
+	}
+
+	function renderSummary(): void {
+		if (!cart) return;
+		renderItems();
+		if (subtotalElement) {
+			subtotalElement.textContent = formatMoney(cart.totals.total_items, cart.totals);
+		}
+		if (shippingElement) {
+			const shipping = Number(cart.totals.total_shipping ?? '0');
+			shippingElement.textContent =
+				cart.needs_shipping && !cart.totals.total_shipping
+					? 'Calculated at checkout'
+					: shipping === 0
+						? 'FREE'
+						: formatMoney(cart.totals.total_shipping ?? '0', cart.totals);
+		}
+		if (taxElement) taxElement.textContent = formatMoney(cart.totals.total_tax, cart.totals);
+		if (taxRow) taxRow.classList.toggle('hidden', Number(cart.totals.total_tax) === 0);
+		if (totalElement) {
+			totalElement.textContent = formatMoney(cart.totals.total_price, cart.totals);
+		}
+	}
+
+	function normalizeStoreApiUrl(value: string): string {
+		const url = new URL(value, window.location.origin);
+		if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) {
+			throw new Error('The WooCommerce Store API URL is invalid.');
+		}
+		const path = url.pathname.replace(/\/+$/, '');
+		if (!path.endsWith('/wp-json/wc/store/v1')) {
+			throw new Error('The configured URL is not a WooCommerce Store API endpoint.');
+		}
+		url.pathname = path;
+		url.search = '';
+		url.hash = '';
+		return url.toString().replace(/\/+$/, '');
+	}
+
+	async function requestStoreApi(
+		path: string,
+		body?: Record<string, unknown>,
+	): Promise<unknown> {
+		if (!storeApiUrl) throw new Error('The WooCommerce Store API URL is not configured.');
+		const headers = new Headers({ Accept: 'application/json' });
+		const options: RequestInit = {
+			method: body ? 'POST' : 'GET',
+			credentials: 'include',
+			headers,
+		};
+		if (body) {
+			if (!storeApiNonce) {
+				throw new Error('WooCommerce did not provide the nonce required for checkout.');
+			}
+			headers.set('Content-Type', 'application/json');
+			headers.set('Nonce', storeApiNonce);
+			options.body = JSON.stringify(body);
+		} else if (storeApiNonce) {
+			headers.set('Nonce', storeApiNonce);
+		}
+		const response = await fetch(`${storeApiUrl}/${path}`, options);
+		storeApiNonce = response.headers.get('Nonce') ?? storeApiNonce;
+		let payload: unknown;
+		try {
+			payload = await response.json();
+		} catch {
+			throw new Error(`WooCommerce returned an unreadable response (HTTP ${response.status}).`);
+		}
+		if (!response.ok) {
+			const message =
+				isRecord(payload) && typeof payload.message === 'string'
+					? payload.message
+					: `WooCommerce returned HTTP ${response.status}.`;
+			throw new Error(message);
+		}
+		return payload;
+	}
+
+	function getShippingPackages(): ShippingPackage[] {
+		return cart?.shipping_rates ?? [];
+	}
+
+	function paymentMethodLabel(method: string): string {
+		const labels: Record<string, string> = {
+			cod: 'Cash on delivery',
+			bacs: 'Direct bank transfer',
+			check: 'Check payments',
+			square_credit_card: 'Credit or debit card',
+			woocommerce_payments: 'Credit or debit card',
+			stripe: 'Credit or debit card',
+		};
+		return labels[method] ?? method.replace(/[_-]+/g, ' ').replace(/\b\w/g, (letter) => letter.toUpperCase());
+	}
+
+	function renderPaymentMethods(): void {
+		if (!cart || !paymentOptions || !placeOrderButton) return;
+		paymentOptions.replaceChildren();
+		if (!cart.needs_payment) {
+			const noPayment = document.createElement('p');
+			noPayment.className = 'rounded-xl bg-surface-container-low p-4 text-sm text-on-surface';
+			noPayment.textContent = 'No payment is required for this order.';
+			paymentOptions.append(noPayment);
+			return;
+		}
+		if (cart.payment_methods.length === 0) {
+			const unavailable = document.createElement('p');
+			unavailable.className = 'rounded-xl bg-brand-red-fixed p-4 text-sm text-brand-dark-red';
+			unavailable.setAttribute('role', 'alert');
+			unavailable.textContent =
+				'No payment methods are available for this order. The store administrator must configure a WooCommerce gateway that supports the Store API.';
+			paymentOptions.append(unavailable);
+			return;
+		}
+		for (const [index, method] of cart.payment_methods.entries()) {
+			const label = document.createElement('label');
+			label.className =
+				'flex cursor-pointer items-center gap-3 rounded-xl border border-outline-variant bg-white p-4 has-[:checked]:border-brand-blue has-[:checked]:bg-brand-blue/5';
+			const radio = document.createElement('input');
+			radio.className = 'h-5 w-5 accent-brand-blue';
+			radio.type = 'radio';
+			radio.name = 'payment_method';
+			radio.value = method;
+			radio.required = cart.needs_payment;
+			radio.checked = index === 0;
+			radio.addEventListener('change', updatePlaceOrderButton);
+			const text = document.createElement('span');
+			text.className = 'font-bold text-on-surface';
+			text.textContent = paymentMethodLabel(method);
+			label.append(radio, text);
+			paymentOptions.append(label);
+		}
+	}
+
+	function renderShippingMethods(): void {
+		if (!cart || !shippingOptions || !shippingSection) return;
+		shippingOptions.replaceChildren();
+		shippingSection.classList.toggle('hidden', !cart.needs_shipping);
+		if (!cart.needs_shipping) return;
+		const packages = getShippingPackages();
+		if (packages.length === 0 || packages.some((item) => item.shipping_rates.length === 0)) {
+			const unavailable = document.createElement('p');
+			unavailable.className = 'rounded-xl bg-brand-red-fixed p-4 text-sm text-brand-dark-red';
+			unavailable.setAttribute('role', 'alert');
+			unavailable.textContent =
+				'No shipping options are available for this address. Check the address or contact us for help.';
+			shippingOptions.append(unavailable);
+			return;
+		}
+		for (const shippingPackage of packages) {
+			const group = document.createElement('fieldset');
+			group.className = 'space-y-3';
+			if (packages.length > 1) {
+				const legend = document.createElement('legend');
+				legend.className = 'mb-2 font-bold text-on-surface';
+				legend.textContent = shippingPackage.name || `Shipment ${shippingPackage.package_id + 1}`;
+				group.append(legend);
+			}
+			for (const rate of shippingPackage.shipping_rates) {
+				const label = document.createElement('label');
+				label.className =
+					'flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-outline-variant bg-white p-4 has-[:checked]:border-brand-blue has-[:checked]:bg-brand-blue/5';
+				const left = document.createElement('span');
+				left.className = 'flex items-center gap-3';
+				const radio = document.createElement('input');
+				radio.className = 'h-5 w-5 accent-brand-blue';
+				radio.type = 'radio';
+				radio.name = `shipping_rate_${shippingPackage.package_id}`;
+				radio.value = rate.rate_id;
+				radio.checked = rate.selected === true;
+				radio.addEventListener('change', () => {
+					void selectShippingRate(shippingPackage.package_id, rate.rate_id);
+				});
+				const name = document.createElement('span');
+				name.className = 'font-bold text-on-surface';
+				name.textContent = rate.name;
+				left.append(radio, name);
+				const cost = document.createElement('span');
+				cost.className = 'font-bold text-brand-blue';
+				cost.textContent =
+					rate.currency_minor_unit !== undefined &&
+					typeof rate.currency_prefix === 'string' &&
+					typeof rate.currency_suffix === 'string'
+						? formatMoney(rate.price, {
+								currency_minor_unit: rate.currency_minor_unit,
+								currency_prefix: rate.currency_prefix,
+								currency_suffix: rate.currency_suffix,
+							})
+						: formatMoney(rate.price, cart.totals);
+				label.append(left, cost);
+				group.append(label);
+			}
+			shippingOptions.append(group);
+		}
+	}
+
+	function updatePlaceOrderButton(): void {
+		if (!cart || !placeOrderButton) return;
+		const hasPaymentMethod =
+			!cart.needs_payment ||
+			Boolean(paymentOptions?.querySelector<HTMLInputElement>('input[name="payment_method"]:checked'));
+		const packages = getShippingPackages();
+		const hasShippingRate =
+			!cart.needs_shipping ||
+			(packages.length > 0 &&
+				packages.every((shippingPackage) =>
+					shippingPackage.shipping_rates.some((rate) => rate.selected),
+				));
+		placeOrderButton.disabled = loading || !hasPaymentMethod || !hasShippingRate;
+	}
+
+	function renderReview(): void {
+		reviewSection?.classList.remove('hidden');
+		renderShippingMethods();
+		renderPaymentMethods();
+		updatePlaceOrderButton();
+	}
+
+	async function updateCustomerAndReview(): Promise<void> {
+		const form = root?.querySelector<HTMLFormElement>('[data-checkout-form]');
+		if (!form || loading) return;
+		if (!form.reportValidity()) return;
+		loading = true;
+		if (reviewButton) reviewButton.disabled = true;
+		setStatus('Updating your order details…');
+		try {
+			const billingAddress = addressFromFields('billing');
+			if (!/^[A-Z]{2}$/.test(billingAddress.country.toUpperCase())) {
+				throw new Error('Enter a two-letter billing country code, such as US or CA.');
+			}
+			billingAddress.country = billingAddress.country.toUpperCase();
+			const shippingAddress = currentShippingAddress(billingAddress);
+			if (cart?.needs_shipping) {
+				for (const key of ['first_name', 'last_name', 'address_1', 'city', 'postcode', 'country'] as const) {
+					if (!shippingAddress[key]) {
+						throw new Error('Complete the shipping address before continuing.');
+					}
+				}
+				if (!/^[A-Z]{2}$/.test(shippingAddress.country.toUpperCase())) {
+					throw new Error('Enter a two-letter shipping country code, such as US or CA.');
+				}
+				shippingAddress.country = shippingAddress.country.toUpperCase();
+			}
+			const updatedCart: unknown = await requestStoreApi('cart/update-customer', {
+				billing_address: billingAddress,
+				shipping_address: shippingAddress,
+			});
+			if (!isStoreCart(updatedCart)) {
+				throw new Error('WooCommerce returned invalid cart details.');
+			}
+			cart = updatedCart;
+			checkoutData = { billing_address: billingAddress, shipping_address: shippingAddress };
+			renderSummary();
+			renderReview();
+			setStatus('Choose your delivery and payment options.');
+		} catch (error) {
+			console.error('Failed to update WooCommerce checkout details:', error);
+			setStatus(
+				error instanceof Error ? error.message : 'Could not update checkout details.',
+				true,
+			);
+		} finally {
+			loading = false;
+			if (reviewButton) reviewButton.disabled = false;
+			updatePlaceOrderButton();
+		}
+	}
+
+	async function selectShippingRate(packageId: number, rateId: string): Promise<void> {
+		if (loading) return;
+		loading = true;
+		updatePlaceOrderButton();
+		setStatus('Updating shipping and order total…');
+		try {
+			const updatedCart: unknown = await requestStoreApi('cart/select-shipping-rate', {
+				package_id: packageId,
+				rate_id: rateId,
+			});
+			if (!isStoreCart(updatedCart)) {
+				throw new Error('WooCommerce returned invalid shipping details.');
+			}
+			cart = updatedCart;
+			renderSummary();
+			renderShippingMethods();
+			setStatus('Shipping updated.');
+		} catch (error) {
+			console.error('Failed to select WooCommerce shipping rate:', error);
+			setStatus(
+				error instanceof Error ? error.message : 'Could not update the shipping option.',
+				true,
+			);
+		} finally {
+			loading = false;
+			updatePlaceOrderButton();
+			if (placeOrderButton) placeOrderButton.textContent = 'Place order';
+		}
+	}
+
+	async function placeOrder(): Promise<void> {
+		if (!cart || !checkoutData || !storeApiUrl || loading) return;
+		loading = true;
+		if (placeOrderButton) {
+			placeOrderButton.disabled = true;
+			placeOrderButton.textContent = 'Submitting order…';
+		}
+		setStatus('Securely submitting your order to WooCommerce…');
+		try {
+			const selectedMethod =
+				paymentOptions?.querySelector<HTMLInputElement>('input[name="payment_method"]:checked')
+					?.value ?? '';
+			const note = root?.querySelector<HTMLTextAreaElement>('[data-customer-note]')?.value.trim();
+			const payload: Record<string, unknown> = {
+				billing_address: checkoutData.billing_address,
+				shipping_address: checkoutData.shipping_address,
+				customer_note: note ?? '',
+				create_account: false,
+				payment_method: selectedMethod,
+				payment_data: [],
+			};
+			const result: unknown = await requestStoreApi('checkout', payload);
+			if (!isCheckoutResult(result)) throw new Error('WooCommerce returned an invalid order response.');
+			const redirectUrl = result.payment_result?.redirect_url;
+			if (redirectUrl) {
+				const paymentUrl = new URL(redirectUrl, window.location.origin);
+				if (!['http:', 'https:'].includes(paymentUrl.protocol)) {
+					throw new Error('WooCommerce returned an invalid payment redirect.');
+				}
+				const wordpressOrigin = new URL(storeApiUrl).origin;
+				const isWooOrderConfirmation =
+					paymentUrl.origin === wordpressOrigin &&
+					/\/order-received(?:\/|$)/.test(paymentUrl.pathname);
+				if (!isWooOrderConfirmation) {
+					window.location.assign(paymentUrl.toString());
+					return;
+				}
+			}
+			if (result.order_id === undefined) {
+				throw new Error('WooCommerce did not confirm the order. Please try again.');
+			}
+			content?.classList.add('hidden');
+			orderComplete?.classList.remove('hidden');
+			if (orderConfirmation) {
+				orderConfirmation.textContent = result.order_number
+					? `Your order number is ${result.order_number}.`
+					: 'Your order has been received.';
+			}
+			setStatus(
+				result.payment_result?.payment_status === 'pending'
+					? 'Your order has been received and is awaiting payment.'
+					: 'Your order has been placed.',
+			);
+		} catch (error) {
+			console.error('Failed to submit WooCommerce order:', error);
+			setStatus(
+				error instanceof Error ? error.message : 'Could not submit your order.',
+				true,
+			);
+		} finally {
+			loading = false;
+			updatePlaceOrderButton();
+		}
+	}
+
+	async function initializeCheckout(): Promise<void> {
+		if (!root) return;
+		let storedApiUrl: string | null = null;
+		try {
+			storedApiUrl = window.localStorage.getItem(cartStorageKey);
+		} catch (error) {
+			console.error('Could not read the WooCommerce cart configuration:', error);
+		}
+		try {
+			const configuredApiUrl = storedApiUrl || root.dataset.storeApiUrl;
+			if (!configuredApiUrl) throw new Error('The WooCommerce Store API URL is not configured.');
+			storeApiUrl = normalizeStoreApiUrl(configuredApiUrl);
+			const cartPayload = await requestStoreApi('cart');
+			if (!isStoreCart(cartPayload)) throw new Error('WooCommerce returned an invalid cart.');
+			cart = cartPayload;
+			if (cart.items.length === 0) {
+				throw new Error('Your cart is empty. Add an item before checking out.');
+			}
+			const checkoutPayload: unknown = await requestStoreApi('checkout');
+			if (!isCheckoutData(checkoutPayload)) {
+				throw new Error('WooCommerce returned invalid checkout details.');
+			}
+			checkoutData = checkoutPayload;
+			fillAddressFields('billing', checkoutData.billing_address);
+			fillAddressFields('shipping', checkoutData.shipping_address);
+			if (reviewButton) reviewButton.disabled = false;
+			renderSummary();
+			setStatus('');
+		} catch (error) {
+			console.error('Failed to initialize WooCommerce checkout:', error);
+			setStatus(
+				error instanceof Error ? error.message : 'Could not load checkout. Please try again.',
+				true,
+			);
+			if (reviewButton) reviewButton.disabled = true;
+		}
+	}
+
+	sameShippingCheckbox?.addEventListener('change', () => {
+		shippingAddressSection?.classList.toggle('hidden', sameShippingCheckbox.checked);
+	});
+	reviewButton?.addEventListener('click', () => void updateCustomerAndReview());
+	placeOrderButton?.addEventListener('click', () => void placeOrder());
+	void initializeCheckout();
+</script>
+
+<style>
+	.checkout-input {
+		display: block;
+		width: 100%;
+		border: 1px solid var(--color-outline-variant);
+		border-radius: 0.75rem;
+		background: white;
+		padding: 0.75rem 1rem;
+		font-weight: 400;
+		color: var(--color-on-surface);
+	}
+
+	.checkout-input:focus {
+		outline: 2px solid var(--color-brand-blue);
+		outline-offset: 2px;
+	}
+</style>

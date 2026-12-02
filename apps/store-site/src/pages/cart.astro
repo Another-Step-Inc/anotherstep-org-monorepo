@@ -1,0 +1,553 @@
+---
+import StoreLayout from '../layouts/StoreLayout.astro';
+import '../styles/global.css';
+
+const browserWordPressBaseUrl = (
+	import.meta.env.PUBLIC_WORDPRESS_STORE_URL ||
+	import.meta.env.PUBLIC_WORDPRESS_API_URL ||
+	'http://host.docker.internal:8050'
+).replace(/\/+$/, '');
+const storeApiUrl = `${browserWordPressBaseUrl}/wp-json/wc/store/v1`;
+---
+
+<StoreLayout title="Your Cart">
+	<main
+		class="mx-auto max-w-7xl px-6 py-12 md:py-20"
+		data-cart
+		data-store-api-url={storeApiUrl}
+	>
+		<h1 class="mb-12 text-5xl font-bold tracking-tight text-brand-blue md:text-6xl">Your Cart</h1>
+		<p class="mb-8 text-brand-text" data-cart-status role="status" aria-live="polite">
+			Loading your cart…
+		</p>
+		<div class="grid grid-cols-1 gap-12 lg:grid-cols-12" data-cart-content hidden>
+			<section class="space-y-8 lg:col-span-8" aria-label="Cart items">
+				<div class="space-y-6" data-cart-items></div>
+				<div class="hidden rounded-xl bg-surface-container-lowest p-8 text-center" data-cart-empty>
+					<p class="mb-5 text-lg font-bold text-on-surface">Your cart is empty.</p>
+					<a
+						class="inline-flex items-center gap-2 font-bold text-brand-blue hover:underline"
+						href="/"
+					>
+						<span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>
+						Continue Shopping
+					</a>
+				</div>
+				<a
+					class="inline-flex items-center gap-2 font-bold text-brand-blue transition-transform hover:-translate-x-1"
+					href="/"
+					data-continue-shopping
+				>
+					<span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>
+					Continue Shopping
+				</a>
+			</section>
+
+			<aside class="lg:col-span-4" aria-labelledby="order-summary-heading">
+				<div class="space-y-8 rounded-xl bg-surface-container-low p-8 lg:sticky lg:top-32">
+					<h2 id="order-summary-heading" class="text-2xl font-bold text-on-surface">
+						Order Summary
+					</h2>
+					<div class="space-y-4">
+						<div class="flex justify-between text-on-surface-variant">
+							<span>Subtotal</span>
+							<span class="font-bold text-on-surface" data-cart-subtotal>—</span>
+						</div>
+						<div class="flex justify-between text-on-surface-variant">
+							<span>Shipping</span>
+							<span class="font-bold text-brand-blue" data-cart-shipping>—</span>
+						</div>
+						<p
+							class="rounded bg-brand-blue/10 p-2 text-center text-xs text-on-surface-variant"
+							data-shipping-note
+						>
+							Shipping is calculated by WooCommerce.
+						</p>
+					</div>
+					<div class="border-t border-outline-variant/30 pt-6">
+						<div class="mb-8 flex items-center justify-between">
+							<span class="text-xl font-bold">Total</span>
+							<span class="text-3xl font-black text-brand-blue" data-cart-total>—</span>
+						</div>
+						<button
+							class="flex h-14 w-full items-center justify-center gap-2 rounded-full bg-brand-blue text-lg font-bold text-white shadow-lg transition-all hover:bg-brand-blue-container active:scale-95 disabled:cursor-not-allowed disabled:opacity-50"
+							type="button"
+							data-checkout-button
+							disabled
+						>
+							Proceed to Checkout
+							<span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span>
+						</button>
+					</div>
+					<div class="flex items-center justify-center gap-4 pt-4">
+						<span class="material-symbols-outlined text-on-surface-variant" aria-hidden="true">
+							lock
+						</span>
+						<span class="text-sm font-medium text-on-surface-variant">
+							Secure checkout powered by WooCommerce
+						</span>
+					</div>
+				</div>
+			</aside>
+		</div>
+	</main>
+</StoreLayout>
+
+<script>
+	interface CartMoney {
+		currency_minor_unit: number;
+		currency_prefix: string;
+		currency_suffix: string;
+	}
+
+	interface CartItem {
+		key: string;
+		id: number;
+		name: string;
+		quantity: number;
+		prices: { price: string };
+		totals: { line_total: string };
+		images?: Array<{ src: string; alt: string }>;
+		item_data?: Array<{ key?: string; value?: string; display?: string }>;
+		variation?: Array<{ attribute?: string; value?: string }>;
+	}
+
+	interface WooCart {
+		items: CartItem[];
+		totals: CartMoney & {
+			total_items: string;
+			total_shipping: string | null;
+			total_price: string;
+		};
+		needs_shipping?: boolean;
+		has_calculated_shipping?: boolean;
+	}
+
+	function isRecord(value: unknown): value is Record<string, unknown> {
+		return typeof value === 'object' && value !== null;
+	}
+
+	function isCartItem(value: unknown): value is CartItem {
+		return (
+			isRecord(value) &&
+			typeof value.key === 'string' &&
+			typeof value.id === 'number' &&
+			typeof value.name === 'string' &&
+			typeof value.quantity === 'number' &&
+			isRecord(value.prices) &&
+			typeof value.prices.price === 'string' &&
+			isRecord(value.totals) &&
+			typeof value.totals.line_total === 'string' &&
+			(value.item_data === undefined ||
+				(Array.isArray(value.item_data) &&
+					value.item_data.every(
+						(data) =>
+							isRecord(data) &&
+							(data.key === undefined || typeof data.key === 'string') &&
+							(data.value === undefined || typeof data.value === 'string') &&
+							(data.display === undefined || typeof data.display === 'string'),
+					))) &&
+			(value.variation === undefined ||
+				(Array.isArray(value.variation) &&
+					value.variation.every(
+						(attribute) =>
+							isRecord(attribute) &&
+							(attribute.attribute === undefined ||
+								typeof attribute.attribute === 'string') &&
+							(attribute.value === undefined || typeof attribute.value === 'string'),
+					))) &&
+			(value.images === undefined ||
+				(Array.isArray(value.images) &&
+					value.images.every(
+						(image) =>
+							isRecord(image) &&
+							typeof image.src === 'string' &&
+							typeof image.alt === 'string',
+					)))
+		);
+	}
+
+	function isWooCart(value: unknown): value is WooCart {
+		return (
+			isRecord(value) &&
+			Array.isArray(value.items) &&
+			value.items.every(isCartItem) &&
+			isRecord(value.totals) &&
+			typeof value.totals.currency_minor_unit === 'number' &&
+			Number.isSafeInteger(value.totals.currency_minor_unit) &&
+			value.totals.currency_minor_unit >= 0 &&
+			value.totals.currency_minor_unit <= 100 &&
+			typeof value.totals.currency_prefix === 'string' &&
+			typeof value.totals.currency_suffix === 'string' &&
+			typeof value.totals.total_items === 'string' &&
+			(value.totals.total_shipping === null ||
+				typeof value.totals.total_shipping === 'string') &&
+			typeof value.totals.total_price === 'string' &&
+			(value.needs_shipping === undefined || typeof value.needs_shipping === 'boolean') &&
+			(value.has_calculated_shipping === undefined ||
+				typeof value.has_calculated_shipping === 'boolean')
+		);
+	}
+
+	const root = document.querySelector<HTMLElement>('[data-cart]');
+	const status = root?.querySelector<HTMLElement>('[data-cart-status]');
+	const content = root?.querySelector<HTMLElement>('[data-cart-content]');
+	const itemList = root?.querySelector<HTMLElement>('[data-cart-items]');
+	const emptyState = root?.querySelector<HTMLElement>('[data-cart-empty]');
+	const continueShopping = root?.querySelector<HTMLElement>('[data-continue-shopping]');
+	const subtotalElement = root?.querySelector<HTMLElement>('[data-cart-subtotal]');
+	const shippingElement = root?.querySelector<HTMLElement>('[data-cart-shipping]');
+	const totalElement = root?.querySelector<HTMLElement>('[data-cart-total]');
+	const shippingNote = root?.querySelector<HTMLElement>('[data-shipping-note]');
+	const checkoutButton = root?.querySelector<HTMLButtonElement>('[data-checkout-button]');
+	const cartStorageKey = 'anotherstep-woo-store-api-url';
+    const CART_STORAGE_KEY = 'anotherstep-woo-cart';
+	let storeApiUrl: string | undefined;
+	let storeApiNonce: string | null = null;
+	let cartSnapshot: WooCart | undefined;
+
+	function normalizeStoreApiUrl(value: string): string {
+		const url = new URL(value, window.location.origin);
+		if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) {
+			throw new Error('The WooCommerce Store API URL is invalid.');
+		}
+		const path = url.pathname.replace(/\/+$/, '');
+		if (!path.endsWith('/wp-json/wc/store/v1')) {
+			throw new Error('The configured URL is not a WooCommerce Store API endpoint.');
+		}
+		url.pathname = path;
+		url.search = '';
+		url.hash = '';
+		return url.toString().replace(/\/+$/, '');
+	}
+
+	function readStorage(key: string): string | null {
+		try {
+			return window.localStorage.getItem(key);
+		} catch (error) {
+			console.error('Could not read the WooCommerce cart storage:', error);
+			return null;
+		}
+	}
+
+	function writeStorage(key: string, value: string): void {
+		try {
+			window.localStorage.setItem(key, value);
+		} catch (error) {
+			console.error('Could not persist WooCommerce cart data:', error);
+		}
+	}
+
+    function saveCartCountSnapshot(cart: WooCart): void {
+        const payload = {
+            items: Array.isArray(cart.items)
+                ? cart.items.map((item) => ({quantity: Number(item.quantity) || 0}))
+                : [],
+        };
+
+        writeStorage(CART_STORAGE_KEY, JSON.stringify(payload));
+        window.dispatchEvent(new Event('cart:updated'));
+    }
+
+	function formatMoney(minorUnits: string, money: CartMoney): string {
+		const amount = Number(minorUnits);
+		if (!Number.isFinite(amount)) throw new Error('WooCommerce returned an invalid price.');
+		const fractionDigits = money.currency_minor_unit;
+		const formatted = (amount / 10 ** fractionDigits).toLocaleString(undefined, {
+			minimumFractionDigits: fractionDigits,
+			maximumFractionDigits: fractionDigits,
+		});
+		return `${money.currency_prefix}${formatted}${money.currency_suffix}`;
+	}
+
+	function setStatus(message: string, isError = false): void {
+		if (!status) return;
+		status.textContent = message;
+		status.setAttribute('role', isError ? 'alert' : 'status');
+		status.classList.toggle('text-secondary', isError);
+	}
+
+	function appendItemData(card: HTMLElement, item: CartItem): void {
+		const details = (item.item_data ?? [])
+			.map((data) => ({
+				label: data.key?.trim() ?? '',
+				value: data.display?.trim() || data.value?.trim() || '',
+			}))
+			.filter((data) => data.label && data.value);
+		if (details.length === 0) {
+			for (const attribute of item.variation ?? []) {
+				if (attribute.attribute && attribute.value) {
+					details.push({
+						label: attribute.attribute.replace(/^attribute_/, '').replace(/^pa[_-]/, ''),
+						value: attribute.value,
+					});
+				}
+			}
+		}
+		for (const detail of details) {
+			const paragraph = document.createElement('p');
+			paragraph.className = 'text-on-surface-variant';
+			const label = document.createElement('span');
+			label.textContent = `${detail.label}: `;
+			const value = document.createElement('span');
+			value.className = 'font-bold text-on-surface';
+			value.textContent = detail.value;
+			paragraph.append(label, value);
+			card.append(paragraph);
+		}
+	}
+
+	function makeItemCard(item: CartItem, money: CartMoney): HTMLElement {
+		const card = document.createElement('article');
+		card.className =
+			'flex flex-col items-center gap-8 rounded-xl bg-surface-container-lowest p-6 shadow-[0_16px_32px_0_rgba(0,0,0,0.04)] sm:flex-row';
+
+		const imageFrame = document.createElement('div');
+		imageFrame.className =
+			'h-40 w-full flex-shrink-0 overflow-hidden rounded-lg bg-surface-container-low sm:w-40';
+		const image = item.images?.[0];
+		if (image) {
+			const imageElement = document.createElement('img');
+			imageElement.className = 'h-full w-full object-cover';
+			imageElement.src = image.src;
+			imageElement.alt = image.alt || item.name;
+			imageFrame.append(imageElement);
+		} else {
+			imageFrame.classList.add('flex', 'items-center', 'justify-center');
+			const icon = document.createElement('span');
+			icon.className = 'material-symbols-outlined text-5xl text-brand-blue';
+			icon.setAttribute('aria-hidden', 'true');
+			icon.textContent = 'shopping_bag';
+			imageFrame.append(icon);
+		}
+
+		const details = document.createElement('div');
+		details.className = 'flex-grow space-y-2 text-center sm:text-left';
+		const name = document.createElement('h2');
+		name.className = 'text-xl font-bold text-on-surface';
+		name.textContent = item.name;
+		details.append(name);
+		appendItemData(details, item);
+		const price = document.createElement('p');
+		price.className = 'text-2xl font-black text-brand-blue';
+		price.textContent = formatMoney(item.prices.price, money);
+		details.append(price);
+
+		const controls = document.createElement('div');
+		controls.className = 'flex flex-col items-center gap-4 sm:items-end';
+		const quantityControl = document.createElement('div');
+		quantityControl.className =
+			'flex items-center rounded-full bg-surface-container-high p-1';
+		const decrement = document.createElement('button');
+		decrement.type = 'button';
+		decrement.className =
+			'flex h-12 w-12 items-center justify-center rounded-full text-brand-blue transition-colors hover:bg-surface-container-highest disabled:opacity-40';
+		decrement.setAttribute('aria-label', `Decrease quantity of ${item.name}`);
+		decrement.disabled = item.quantity <= 1;
+		const minusIcon = document.createElement('span');
+		minusIcon.className = 'material-symbols-outlined font-bold';
+		minusIcon.setAttribute('aria-hidden', 'true');
+		minusIcon.textContent = 'remove';
+		decrement.append(minusIcon);
+		decrement.addEventListener('click', () => void updateItem(item.key, item.quantity - 1));
+
+		const quantity = document.createElement('span');
+		quantity.className = 'px-6 text-lg font-bold';
+		quantity.textContent = String(item.quantity);
+
+		const increment = document.createElement('button');
+		increment.type = 'button';
+		increment.className =
+			'flex h-12 w-12 items-center justify-center rounded-full text-brand-blue transition-colors hover:bg-surface-container-highest';
+		increment.setAttribute('aria-label', `Increase quantity of ${item.name}`);
+		const plusIcon = document.createElement('span');
+		plusIcon.className = 'material-symbols-outlined font-bold';
+		plusIcon.setAttribute('aria-hidden', 'true');
+		plusIcon.textContent = 'add';
+		increment.append(plusIcon);
+		increment.addEventListener('click', () => void updateItem(item.key, item.quantity + 1));
+		quantityControl.append(decrement, quantity, increment);
+
+		const remove = document.createElement('button');
+		remove.type = 'button';
+		remove.className =
+			'flex items-center gap-1 font-bold text-secondary hover:underline underline-offset-4 decoration-2';
+		remove.setAttribute('aria-label', `Remove ${item.name} from cart`);
+		const removeIcon = document.createElement('span');
+		removeIcon.className = 'material-symbols-outlined text-xl';
+		removeIcon.setAttribute('aria-hidden', 'true');
+		removeIcon.textContent = 'delete';
+		remove.append(removeIcon, document.createTextNode('Remove'));
+		remove.addEventListener('click', () => void removeItem(item.key));
+		controls.append(quantityControl, remove);
+
+		card.append(imageFrame, details, controls);
+		return card;
+	}
+
+	function renderCart(cart: WooCart): void {
+		if (!itemList || !content || !emptyState || !continueShopping) return;
+		cartSnapshot = cart;
+		itemList.replaceChildren(...cart.items.map((item) => makeItemCard(item, cart.totals)));
+		const isEmpty = cart.items.length === 0;
+		emptyState.classList.toggle('hidden', !isEmpty);
+		continueShopping.classList.toggle('hidden', isEmpty);
+		if (subtotalElement) {
+			subtotalElement.textContent = formatMoney(cart.totals.total_items, cart.totals);
+		}
+		if (shippingElement) {
+			const shipping = Number(cart.totals.total_shipping);
+			shippingElement.textContent =
+				cart.needs_shipping && !cart.has_calculated_shipping
+					? 'At checkout'
+					: shipping === 0
+						? 'FREE'
+						: formatMoney(cart.totals.total_shipping ?? '0', cart.totals);
+		}
+		if (shippingNote) {
+			shippingNote.textContent = !cart.needs_shipping
+				? 'No shipping required for these items.'
+				: cart.has_calculated_shipping
+					? Number(cart.totals.total_shipping) === 0
+						? 'Free shipping applied.'
+						: 'Shipping calculated by WooCommerce.'
+					: 'Shipping is calculated by WooCommerce at checkout.';
+		}
+		if (totalElement) {
+			totalElement.textContent = formatMoney(cart.totals.total_price, cart.totals);
+		}
+		if (checkoutButton) checkoutButton.disabled = isEmpty;
+		content.hidden = false;
+	}
+
+	async function sendCartRequest(path = 'cart', body?: Record<string, unknown>): Promise<WooCart> {
+		if (!storeApiUrl) throw new Error('The WooCommerce Store API URL is not configured.');
+		const headers = new Headers({ Accept: 'application/json' });
+		const options: RequestInit = { method: body ? 'POST' : 'GET', credentials: 'include', headers };
+		if (body) {
+			if (!storeApiNonce) {
+				throw new Error(
+					'WooCommerce did not provide a cart nonce. Check that the Store API exposes the Nonce response header to this storefront.',
+				);
+			}
+			headers.set('Content-Type', 'application/json');
+			headers.set('Nonce', storeApiNonce);
+			options.body = JSON.stringify(body);
+		}
+		const response = await fetch(`${storeApiUrl}/${path}`, options);
+		storeApiNonce = response.headers.get('Nonce') ?? storeApiNonce;
+		let payload: unknown;
+		try {
+			payload = await response.json();
+		} catch {
+			throw new Error(`WooCommerce returned an unreadable response (HTTP ${response.status}).`);
+		}
+		if (!response.ok) {
+			const message =
+				isRecord(payload) && typeof payload.message === 'string'
+					? payload.message
+					: `WooCommerce returned HTTP ${response.status}.`;
+			throw new Error(message);
+		}
+		if (!isWooCart(payload)) {
+			throw new Error('WooCommerce returned an invalid cart response.');
+		}
+		return payload;
+	}
+
+	async function refreshCart(): Promise<void> {
+		setStatus('Loading your cart…');
+		renderCart(await sendCartRequest());
+		setStatus('');
+	}
+
+	async function updateItem(key: string, quantity: number): Promise<void> {
+		try {
+			setStatus('Updating your cart…');
+            const cart = await sendCartRequest('cart/update-item', { key, quantity });
+			renderCart(cart);
+            saveCartCountSnapshot(cart);
+			setStatus('');
+		} catch (error) {
+			console.error('Failed to update WooCommerce cart item:', error);
+			setStatus(error instanceof Error ? error.message : 'Could not update your cart.', true);
+		}
+	}
+
+	async function removeItem(key: string): Promise<void> {
+		try {
+			setStatus('Updating your cart…');
+            const cart = await sendCartRequest('cart/remove-item', { key });
+			renderCart(cart);
+            saveCartCountSnapshot(cart);
+			setStatus('');
+		} catch (error) {
+			console.error('Failed to remove WooCommerce cart item:', error);
+			setStatus(error instanceof Error ? error.message : 'Could not remove this item.', true);
+		}
+	}
+
+	async function addItem(params: URLSearchParams): Promise<void> {
+		const productId = Number(params.get('add-to-cart'));
+		const quantity = Number(params.get('quantity') ?? '1');
+		if (!Number.isSafeInteger(productId) || productId <= 0) {
+			throw new Error('The product being added to your cart is invalid.');
+		}
+		if (!Number.isSafeInteger(quantity) || quantity <= 0) {
+			throw new Error('Please enter a valid quantity.');
+		}
+		const variation = [...params.entries()]
+			.filter(([name, value]) => name.startsWith('attribute_') && value !== '')
+			.map(([name, value]) => ({
+				attribute: name.slice('attribute_'.length),
+				value,
+			}));
+		setStatus('Adding item to your cart…');
+		const cart = await sendCartRequest('cart/add-item', {
+			id: productId,
+			quantity,
+			...(variation.length > 0 ? { variation } : {}),
+		});
+		renderCart(cart);
+        saveCartCountSnapshot(cart);
+		setStatus('Item added to your cart.');
+	}
+
+	async function initializeCart(): Promise<void> {
+		if (!root) return;
+		const params = new URLSearchParams(window.location.search);
+		const configuredApiUrl =
+			params.get('store_api_url') ||
+			readStorage(cartStorageKey) ||
+			root.dataset.storeApiUrl;
+		if (!configuredApiUrl) {
+			setStatus('Configure the WooCommerce Store API URL to use the cart.', true);
+			return;
+		}
+		try {
+			storeApiUrl = normalizeStoreApiUrl(configuredApiUrl);
+			writeStorage(cartStorageKey, storeApiUrl);
+			const addingItem = params.has('add-to-cart');
+			if (addingItem) window.history.replaceState(null, '', '/cart');
+			const cart = await sendCartRequest();
+			renderCart(cart);
+            saveCartCountSnapshot(cart);
+			if (addingItem) await addItem(params);
+			else setStatus('');
+		} catch (error) {
+			console.error('Failed to load WooCommerce cart:', error);
+			setStatus(
+				error instanceof Error
+					? error.message
+					: 'Could not load your cart. Please try again.',
+				true,
+			);
+		}
+	}
+
+	checkoutButton?.addEventListener('click', () => {
+		if (cartSnapshot?.items.length) window.location.assign('/checkout');
+	});
+
+	void initializeCart();
+</script>
