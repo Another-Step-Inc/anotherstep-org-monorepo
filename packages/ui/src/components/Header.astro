@@ -238,7 +238,7 @@ const brandingUrl = isStore ? MAIN_SITE_URL : '/';
   </div>
 </header>
 {isStore && (
-<div class="w-full bg-[#0E75BC] text-white shadow-lg border-t border-white/10">
+<div class="sticky-header w-full bg-[#0E75BC] text-white shadow-lg border-t border-white/10">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
       <div class="flex items-center justify-between h-14">
         
@@ -269,7 +269,7 @@ const brandingUrl = isStore ? MAIN_SITE_URL : '/';
               <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 group-hover:scale-110 transition-transform" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z" />
               </svg>
-              <span class="absolute -top-1 -right-1 bg-[#EC1F28] text-white text-[9px] font-black w-4 h-4 rounded-full flex items-center justify-center shadow-md">
+              <span id="cart-count" class="absolute -top-1 -right-1 bg-[#EC1F28] text-white text-[9px] font-black w-4 h-4 rounded-full flex items-center justify-center shadow-md">
                 0
               </span>
             </div>
@@ -283,10 +283,46 @@ const brandingUrl = isStore ? MAIN_SITE_URL : '/';
   )} 
 
 <script>
+  const countSpan = document.getElementById('cart-count');
+  const STORAGE_KEY = "anotherstep-woo-store-api-url";
+  const CART_STORAGE_KEY = 'anotherstep-woo-cart';
   const parentLinks = document.querySelectorAll('.mobile-parent-link');
   const toggle = document.getElementById('mobile-menu-toggle');
   const menu = document.getElementById('mobile-menu');
   toggle?.addEventListener('click', () => menu?.classList.toggle('hidden'));
+
+  // 1. Reusable function to read storage and update the span
+  function updateCartCountFromStorage() {
+    if (!countSpan) return;
+
+    const rawCart = localStorage.getItem(CART_STORAGE_KEY);
+    if (!rawCart) {
+      countSpan.textContent = '0';
+      return;
+    }
+
+    try {
+      const parsed = JSON.parse(rawCart);
+      const cartItems = Array.isArray(parsed) ? parsed : parsed?.items;
+      const totalQuantity = Array.isArray(cartItems)
+        ? cartItems.reduce((sum, item) => sum + (Number(item?.quantity) || 0), 0)
+        : 0;
+
+     countSpan.textContent = String(totalQuantity);
+    } catch (error) {
+      console.log("Failed to parse cart storage:", error);
+      countSpan.textContent = '0';
+    }
+  }
+
+  // 2. Run automatically when the page loads
+  document.addEventListener("DOMContentLoaded", updateCartCountFromStorage);
+  window.addEventListener('cart:updated', updateCartCountFromStorage);
+  window.addEventListener("storage", (event) => {
+    if (event.key === CART_STORAGE_KEY) {
+      updateCartCountFromStorage();
+    }
+  })
 
   function initStickyHeader() {
     const stickyHeader = document.querySelector('.sticky-header');
@@ -329,7 +365,7 @@ const brandingUrl = isStore ? MAIN_SITE_URL : '/';
       }
     }
   });
-});
+  });
 
   // Initialize on load
   initStickyHeader();

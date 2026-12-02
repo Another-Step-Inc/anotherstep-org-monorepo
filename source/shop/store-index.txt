@@ -1,0 +1,32 @@
+		<section class="mx-auto flex max-w-7xl flex-col items-center gap-12 px-8 py-16 md:flex-row">
+			<div class="flex-1 space-y-6">
+				<h1 class="text-5xl font-black leading-tight tracking-tight text-brand-blue md:text-6xl">
+					Gear That Empowers <br class="hidden sm:block" />Every Step.
+				</h1>
+				<p class="max-w-xl text-lg text-brand-text">
+					Support our mission with high-quality essentials designed for independence, comfort, and visibility. Every purchase directly funds our vocational training programs.
+				</p>
+				<div class="flex flex-wrap gap-4">
+					<a
+						href="#collection"
+						class="rounded-full bg-brand-yellow-fixed px-8 py-4 text-lg font-bold text-on-brand-yellow transition-all hover:brightness-95 active:scale-95"
+					>
+						View Best Sellers
+					</a>
+					<a
+						href="#impact"
+						class="rounded-full bg-surface-container-low px-8 py-4 text-lg font-bold text-brand-blue transition-all hover:bg-surface-container-high active:scale-95"
+					>
+						Our Impact
+					</a>
+				</div>
+			</div>
+			<div class="relative aspect-square h-[400px] w-full flex-1 overflow-hidden rounded-[2.5rem] shadow-2xl md:aspect-auto">
+				<img
+					class="h-full w-full object-cover"
+					alt="Inclusive merchandise and branded apparel displayed in a bright boutique"
+					src="https://lh3.googleusercontent.com/aida-public/AB6AXuALhYF6eZdDEdNoMeLWefK6Dl49WWsAQH14i2PCkSKejeCMrztlTUgnjfadSXXVVkiJbzpG9D4hWp4L9XDAJ2IVSvnwcYRO9cZ6j253ZMdMhfIXuPbZDbcPvTRWo1MLsJalP_MDmFEk_U8-A5xSqoZEC5SijPyQ-MejCWEdfJwaaKQrW-Wlwo33d1fQRkVsOiiuRWa1QlrMd3VQ3FhFP6L5FeBzWOh4LycT_HOOBy3_ZOy2BXiGScp8Z48fxLDHaDVKcx_v33LQe1M"
+				/>
+				<div class="absolute inset-0 bg-gradient-to-t from-brand-blue/40 to-transparent"></div>
+			</div>
+		</section>
