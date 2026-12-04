@@ -8,10 +8,53 @@ interface MenuItem {
   children?: MenuItem[];
 }
 
+interface StoreCategory {
+  id: number;
+  name: string;
+  slug: string;
+  parent: number;
+}
+
 const MAIN_SITE_URL = import.meta.env.PUBLIC_MAIN_SITE_URL || 'http://localhost:4321';
 const STORE_SITE_URL = import.meta.env.PUBLIC_STORE_SITE_URL || 'http://localhost:4322';
 const wpBaseUrl = (import.meta.env.PUBLIC_WORDPRESS_API_URL || 'http://host.docker.internal:8050').replace(/\/+$/, '');
 const WP_URL = import.meta.env.WP_GRAPHQL_URL || `${wpBaseUrl}/graphql`;
+
+function isStoreCategory(value: unknown): value is StoreCategory {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'id' in value &&
+    typeof value.id === 'number' &&
+    'name' in value &&
+    typeof value.name === 'string' &&
+    'slug' in value &&
+    typeof value.slug === 'string' &&
+    'parent' in value &&
+    typeof value.parent === 'number'
+  );
+}
+
+async function fetchStoreCategories(): Promise<StoreCategory[]> {
+  const categoriesUrl = `${wpBaseUrl}/wp-json/wc/store/v1/products/categories?per_page=100&hide_empty=true`;
+
+  try {
+    const response = await fetch(categoriesUrl);
+    if (!response.ok) {
+      throw new Error(`WooCommerce returned HTTP ${response.status}`);
+    }
+
+    const payload: unknown = await response.json();
+    if (!Array.isArray(payload) || !payload.every(isStoreCategory)) {
+      throw new Error('WooCommerce returned an invalid product category list');
+    }
+
+    return payload;
+  } catch (error) {
+    console.error(`Failed to load WooCommerce categories from ${categoriesUrl}:`, error);
+    return [];
+  }
+}
 
 function formatUrl(path: string, currentIsStore: boolean): string {
   const trimmedPath = path ? path.trim() : '';
@@ -137,8 +180,15 @@ function getFallbackMenu(): MenuItem[] {
   ];
 }
 
-const menuData = await fetchMenuData();
 const { isStore = false } = Astro.props;
+const menuData = await fetchMenuData();
+const storeCategories = isStore ? await fetchStoreCategories() : [];
+const topLevelCategories = storeCategories
+  .filter((category) => category.parent === 0)
+  .map((category) => ({
+    ...category,
+    children: storeCategories.filter((child) => child.parent === category.id),
+  }));
 const brandingUrl = isStore ? MAIN_SITE_URL : '/';
 ---
 <div class="bg-brand-blue text-white py-2 text-sm hidden md:block">
@@ -158,7 +208,8 @@ const brandingUrl = isStore ? MAIN_SITE_URL : '/';
   </div>
 </div>
 
-<header class="site-header sticky top-0 bg-white h-40 shadow-md z-50">
+<div class="sticky top-0 z-50">
+<header class="site-header h-40 bg-white shadow-md">
   <div class="container mx-auto px-12 flex items-center justify-between">
     
     <div class="site-branding flex flex-row items-center">
@@ -238,49 +289,153 @@ const brandingUrl = isStore ? MAIN_SITE_URL : '/';
   </div>
 </header>
 {isStore && (
-<div class="sticky-header w-full bg-[#0E75BC] text-white shadow-lg border-t border-white/10">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-      <div class="flex items-center justify-between h-14">
-        
-        <div class="flex items-center gap-8">
-          <a href="/products?cat=clothing" class="group flex items-center gap-2">
-            <span class="text-xs font-black uppercase tracking-[0.2em] group-hover:text-[#F9EF21] transition-colors">Clothing</span>
-          </a>
-          <a href="/products?cat=hats" class="group flex items-center gap-2">
-            <span class="text-xs font-black uppercase tracking-[0.2em] group-hover:text-[#F9EF21] transition-colors">Hats</span>
-          </a>
-          <div class="h-6 w-[1px] bg-white/20 hidden md:block"></div>
-          <a href="/impact" class="text-xs font-black uppercase tracking-[0.2em] text-[#F9EF21] hover:brightness-110">
+  <div class="sticky-header relative w-full border-t border-white/10 bg-[#0E75BC] text-white shadow-lg">
+    <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+      <div class="flex h-14 items-center justify-between gap-4">
+        <div class="flex min-w-0 flex-1 items-center gap-6">
+          <nav class="hidden md:block" data-category-menu-host aria-label="Shop product categories">
+            <button
+              type="button"
+              class="inline-flex items-center gap-2 text-xs font-black uppercase tracking-[0.15em] transition-colors hover:text-[#F9EF21] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
+              data-category-menu-trigger
+              aria-controls="store-category-mega-menu"
+              aria-expanded="false"
+            >
+              Shop categories
+              <span class="text-[10px]" aria-hidden="true">▼</span>
+            </button>
+          </nav>
+          {topLevelCategories.length > 0 && (
+            <button
+              type="button"
+              class="inline-flex items-center gap-2 text-xs font-black uppercase tracking-[0.15em] hover:text-[#F9EF21] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white md:hidden"
+              aria-controls="store-category-mobile-menu"
+              aria-expanded="false"
+              data-mobile-category-toggle
+            >
+              Shop categories
+              <span class="text-[10px]" aria-hidden="true">▼</span>
+            </button>
+          )}
+          <div class="hidden h-6 w-px bg-white/20 md:block"></div>
+          <a href="/impact" class="text-xs font-black uppercase tracking-[0.15em] text-[#F9EF21] hover:brightness-110">
             Our Impact
           </a>
         </div>
-
-        <div class="flex items-center gap-6">
-          <form action="/search" class="hidden sm:block relative">
-            <input 
-              type="text" 
-              placeholder="Search Store..." 
-              class="bg-white/10 border border-white/20 rounded-full py-1 px-4 text-xs placeholder:text-white/50 focus:outline-none focus:bg-white focus:text-[#232020] transition-all w-48"
+        {/* TODO: Decide on how search data is queried: Client-side / static index (Fuse.js or prebuilt JSON) OR Server Endpoint / API route (e.g., /api/search or commerce backend query) */}
+        <div class="flex shrink-0 items-center gap-4 sm:gap-6">
+          {/* 
+           TODO: Keep existing <form action=""/search" method="get"
+                  progresive enhancement so pressing Enter always navigates
+                  to /search?q=<term>
+          */}
+          <form action="/search" class="relative hidden sm:block">
+            <input
+              type="text"
+              placeholder="Search Store..."
+              class="w-48 rounded-full border border-white/20 bg-white/10 px-4 py-1 text-xs placeholder:text-white/50 transition-all focus:bg-white focus:text-[#232020] focus:outline-none"
             />
+            {/* TODO: Include clear keyboard support (Escape to close suggestions, arrow keys if navigating a dropdown)
+                      and an accessible label (aria-label="Search store").
+            */}
           </form>
-          
-          <a href="/cart" class="flex items-center gap-2 group">
+          {/* 
+            TODO: Add live/instant suggewstions, mount an interactive island
+            (such as React/Preact/Astro island) for the dropdown/results panel
+            while keepingthe header layout from overflowing (min-w-0/responsive sizing so it
+            doesn't crowd the cart link on smaller screens).
+          */}
+          <a href="/cart" class="group flex items-center gap-2">
             <div class="relative">
-              <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 group-hover:scale-110 transition-transform" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 transition-transform group-hover:scale-110" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z" />
               </svg>
-              <span id="cart-count" class="absolute -top-1 -right-1 bg-[#EC1F28] text-white text-[9px] font-black w-4 h-4 rounded-full flex items-center justify-center shadow-md">
+              <span id="cart-count" class="absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full bg-[#EC1F28] text-[9px] font-black text-white shadow-md">
                 0
               </span>
             </div>
-            <span class="hidden md:inline text-[10px] font-black uppercase tracking-widest">Cart</span>
+            <span class="hidden text-[10px] font-black uppercase tracking-widest md:inline">Cart</span>
           </a>
         </div>
-
       </div>
     </div>
+
+    <div
+      id="store-category-mega-menu"
+      class="absolute left-0 top-full z-50 hidden w-full border-b border-slate-200 bg-white px-4 py-8 text-[#232020] shadow-xl sm:px-6 lg:px-8"
+      data-category-mega-menu
+      hidden
+      aria-hidden="true"
+    >
+      <nav class="mx-auto grid max-w-7xl grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4" aria-label="All product categories">
+        {topLevelCategories.map((category) => (
+          <section aria-labelledby={`category-${category.id}-heading`}>
+            <h2 id={`category-${category.id}-heading`} class="mb-4 text-sm font-black uppercase tracking-widest text-brand-blue">
+              <a href={`/products?cat=${encodeURIComponent(category.slug)}`} class="hover:underline">
+                {category.name}
+              </a>
+            </h2>
+            <ul class="space-y-3">
+              {category.children.map((child) => (
+                <li>
+                  <a
+                    href={`/products?cat=${encodeURIComponent(child.slug)}`}
+                    class="text-sm text-slate-600 transition-colors hover:text-brand-blue"
+                  >
+                    {child.name}
+                  </a>
+                </li>
+              ))}
+            </ul>
+            <a
+              href={`/products?cat=${encodeURIComponent(category.slug)}`}
+              class="mt-5 inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-brand-blue hover:underline"
+            >
+              Shop all {category.name}
+              <span aria-hidden="true">→</span>
+            </a>
+          </section>
+        ))}
+      </nav>
+    </div>
+
+    <div
+      id="store-category-mobile-menu"
+      class="absolute left-0 top-full z-50 hidden max-h-[70vh] w-full overflow-y-auto border-b border-slate-200 bg-white px-5 py-4 text-[#232020] shadow-xl md:hidden"
+      data-mobile-category-menu
+    >
+      <ul class="divide-y divide-slate-200">
+        {topLevelCategories.map((category) => (
+          <li class="py-1">
+            {category.children.length > 0 ? (
+              <details>
+                <summary class="flex cursor-pointer list-none items-center justify-between py-3 font-bold uppercase tracking-wide">
+                  {category.name}
+                  <span class="material-symbols-outlined text-xl" aria-hidden="true">expand_more</span>
+                </summary>
+                <div class="flex flex-col gap-3 pb-4 pl-4">
+                  <a href={`/products?cat=${encodeURIComponent(category.slug)}`} class="text-sm font-semibold text-brand-blue">
+                    Shop all {category.name}
+                  </a>
+                  {category.children.map((child) => (
+                    <a href={`/products?cat=${encodeURIComponent(child.slug)}`} class="text-sm text-slate-600">
+                      {child.name}
+                    </a>
+                  ))}
+                </div>
+              </details>
+            ) : (
+              <a href={`/products?cat=${encodeURIComponent(category.slug)}`} class="block py-3 font-bold uppercase tracking-wide">
+                {category.name}
+              </a>
+            )}
+          </li>
+        ))}
+      </ul>
+    </div>
   </div>
-  )} 
+)}
+</div>
 
 <script>
   const countSpan = document.getElementById('cart-count');
@@ -290,6 +445,88 @@ const brandingUrl = isStore ? MAIN_SITE_URL : '/';
   const toggle = document.getElementById('mobile-menu-toggle');
   const menu = document.getElementById('mobile-menu');
   toggle?.addEventListener('click', () => menu?.classList.toggle('hidden'));
+  const categoryMenuHost = document.querySelector<HTMLElement>('[data-category-menu-host]');
+  const categoryMenu = document.querySelector<HTMLElement>('[data-category-mega-menu]');
+  const storeSubnav = document.querySelector<HTMLElement>('.sticky-header');
+  const categoryTriggers = Array.from(
+    document.querySelectorAll<HTMLButtonElement>('[data-category-menu-trigger]'),
+  );
+  const mobileCategoryToggle = document.querySelector<HTMLButtonElement>('[data-mobile-category-toggle]');
+  const mobileCategoryMenu = document.querySelector<HTMLElement>('[data-mobile-category-menu]');
+  let categoryMenuCloseTimer = 0;
+  let lastFocusedCategoryTrigger: HTMLButtonElement | null = null;
+
+  function setCategoryMenuOpen(isOpen: boolean): void {
+    if (!categoryMenu) return;
+    window.clearTimeout(categoryMenuCloseTimer);
+    categoryMenu.hidden = !isOpen;
+    categoryMenu.classList.toggle('hidden', !isOpen);
+    categoryMenu.setAttribute('aria-hidden', String(!isOpen));
+    categoryTriggers.forEach((trigger) => trigger.setAttribute('aria-expanded', String(isOpen)));
+  }
+
+  function scheduleCategoryMenuClose(): void {
+    window.clearTimeout(categoryMenuCloseTimer);
+    categoryMenuCloseTimer = window.setTimeout(() => {
+      const pointerInside =
+        categoryMenuHost?.matches(':hover') || categoryMenu?.matches(':hover');
+      const focusInside = storeSubnav?.contains(document.activeElement);
+      if (!pointerInside && !focusInside) setCategoryMenuOpen(false);
+    }, 120);
+  }
+
+  categoryMenuHost?.addEventListener('pointerenter', () => setCategoryMenuOpen(true));
+  categoryMenuHost?.addEventListener('pointerleave', scheduleCategoryMenuClose);
+  categoryTriggers.forEach((trigger) => {
+    trigger.addEventListener('click', () => setCategoryMenuOpen(true));
+  });
+  categoryMenuHost?.addEventListener('focusin', (event) => {
+    if (event.target instanceof HTMLButtonElement) {
+      lastFocusedCategoryTrigger = event.target;
+    }
+    setCategoryMenuOpen(true);
+  });
+  categoryMenuHost?.addEventListener('focusout', scheduleCategoryMenuClose);
+  categoryMenu?.addEventListener('pointerenter', () => setCategoryMenuOpen(true));
+  categoryMenu?.addEventListener('pointerleave', scheduleCategoryMenuClose);
+  categoryMenu?.addEventListener('focusin', scheduleCategoryMenuClose);
+  categoryMenu?.addEventListener('focusout', scheduleCategoryMenuClose);
+
+  mobileCategoryToggle?.addEventListener('click', () => {
+    const isOpen = mobileCategoryToggle.getAttribute('aria-expanded') !== 'true';
+    if (mobileCategoryMenu) {
+      mobileCategoryMenu.hidden = !isOpen;
+      mobileCategoryMenu.classList.toggle('hidden', !isOpen);
+    }
+    mobileCategoryToggle.setAttribute('aria-expanded', String(isOpen));
+  });
+
+  document.addEventListener('click', (event) => {
+    if (!(event.target instanceof Node)) return;
+    if (
+      !mobileCategoryMenu?.contains(event.target) &&
+      !mobileCategoryToggle?.contains(event.target)
+    ) {
+      if (mobileCategoryMenu) {
+        mobileCategoryMenu.hidden = true;
+        mobileCategoryMenu.classList.add('hidden');
+      }
+      mobileCategoryToggle?.setAttribute('aria-expanded', 'false');
+    }
+  });
+
+  document.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape') return;
+    setCategoryMenuOpen(false);
+    const mobileMenuIsOpen = mobileCategoryToggle?.getAttribute('aria-expanded') === 'true';
+    if (mobileCategoryMenu) {
+      mobileCategoryMenu.hidden = true;
+      mobileCategoryMenu.classList.add('hidden');
+    }
+    mobileCategoryToggle?.setAttribute('aria-expanded', 'false');
+    if (mobileMenuIsOpen) mobileCategoryToggle?.focus();
+    else lastFocusedCategoryTrigger?.focus();
+  });
 
   // 1. Reusable function to read storage and update the span
   function updateCartCountFromStorage() {
@@ -324,29 +561,6 @@ const brandingUrl = isStore ? MAIN_SITE_URL : '/';
     }
   })
 
-  function initStickyHeader() {
-    const stickyHeader = document.querySelector('.sticky-header');
-    const topBar = document.querySelector('.top-bar') as HTMLElement;
-    
-    if (!stickyHeader) return;
-
-    // Get dynamic height of top bar (usually ~40px)
-    const topBarHeight = topBar ? topBar.offsetHeight : 0;
-    let isScrolled = false;
-
-    window.addEventListener('scroll', () => {
-      const currentScroll = window.scrollY;
-
-      if (currentScroll > topBarHeight && !isScrolled) {
-        stickyHeader.classList.add('scrolled');
-        isScrolled = true;
-      } else if (currentScroll <= topBarHeight && isScrolled) {
-        stickyHeader.classList.remove('scrolled');
-        isScrolled = false;
-      }
-    });
-  }
-
   parentLinks.forEach(link => {
   link.addEventListener('click', (e) => {
     const hasChildren = link.getAttribute('data-has-children') === 'true';
@@ -367,9 +581,4 @@ const brandingUrl = isStore ? MAIN_SITE_URL : '/';
   });
   });
 
-  // Initialize on load
-  initStickyHeader();
-  
-  // Re-init if using Astro View Transitions
-  document.addEventListener('astro:after-swap', initStickyHeader);
 </script>

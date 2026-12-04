@@ -1,0 +1,202 @@
+---
+import StoreLayout from '../layouts/StoreLayout.astro';
+import '../styles/global.css';
+---
+
+<StoreLayout
+	title="Our Impact"
+	description="See how Another Step and the Another Step Store build vocational skills and strengthen communities across the Hudson Valley."
+>
+	<main class="flex-grow overflow-hidden bg-surface-container-lowest">
+		<section class="relative isolate">
+			<div class="absolute inset-y-0 right-0 -z-10 hidden w-[48%] bg-brand-blue lg:block"></div>
+			<div class="mx-auto grid min-h-[620px] max-w-7xl items-stretch lg:grid-cols-12">
+				<div class="flex items-center px-6 py-16 sm:px-10 lg:col-span-7 lg:px-12 lg:py-20">
+					<div class="max-w-2xl">
+						<p class="mb-5 inline-flex items-center gap-2 rounded-full bg-brand-blue-fixed px-4 py-2 text-sm font-bold text-on-brand-blue-fixed">
+							<span class="h-2.5 w-2.5 rounded-full bg-brand-blue"></span>
+							A purchase with purpose
+						</p>
+						<h1 class="max-w-[760px] text-5xl leading-[1.02] text-on-surface sm:text-6xl lg:text-7xl">
+							Every step creates opportunity.
+						</h1>
+						<p class="mt-7 max-w-xl text-lg leading-relaxed text-brand-text sm:text-xl">
+							The Another Step Store turns everyday shopping into real-world training, greater independence, and stronger connections across Rockland and Westchester Counties.
+						</p>
+						<div class="mt-9 px-2 flex flex-wrap gap-3">
+							<a
+								href="/"
+								class="inline-flex min-h-14 items-center gap-3 rounded-full bg-brand-blue px-7 py-4 font-bold text-white shadow-[0_12px_24px_rgba(14,117,188,0.18)] transition-colors hover:bg-brand-blue-container focus:outline-none focus:ring-4 focus:ring-brand-blue-fixed"
+							>
+								Shop the store
+								<span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span>
+							</a>
+							<a
+								href="#training"
+								class="inline-flex min-h-14 items-center gap-3 rounded-full border-2 border-surface-variant px-7 py-4 font-bold text-brand-blue transition-colors hover:border-brand-blue hover:bg-surface-container-low"
+							>
+								See the impact
+								<span class="material-symbols-outlined" aria-hidden="true">south</span>
+							</a>
+						</div>
+					</div>
+				</div>
+
+				<div class="relative min-h-[420px] bg-brand-blue lg:col-span-5 lg:min-h-0">
+					<img
+						class="absolute inset-0 h-full w-full object-cover"
+						src="../../public/images/x-du-ZDBx851yqIs-unsplash.jpg"
+						alt="Two adults working together in a bright community craft and retail studio"
+					/>
+					<div class="absolute bottom-5 left-5 right-5 flex items-center gap-3 rounded-lg bg-white/95 p-4 shadow-xl backdrop-blur sm:left-auto sm:w-[280px]">
+						<span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-brand-yellow-fixed text-brand-blue">
+							<span class="material-symbols-outlined" aria-hidden="true">favorite</span>
+						</span>
+						<div>
+							<p class="text-sm font-bold text-on-surface">Community-powered</p>
+							<p class="text-xs text-brand-text">Local talent. Shared purpose.</p>
+						</div>
+					</div>
+				</div>
+			</div>
+		</section>
+
+		<section id="training" class="bg-surface-container-low py-20 sm:py-28">
+			<div class="mx-auto max-w-7xl px-6 sm:px-10">
+				<div class="grid items-center gap-12 lg:grid-cols-12 lg:gap-16">
+					<div class="lg:col-span-5">
+						<div class="relative overflow-hidden rounded-lg bg-brand-blue p-5 shadow-[0_20px_50px_rgba(26,28,30,0.12)]">
+							<div class="aspect-[4/5] overflow-hidden rounded-md bg-brand-blue-fixed">
+								<img
+									class="h-full w-full object-cover"
+									src="../../public/images/henrik-l-36sBViiRU3I-unsplash.jpg"
+									alt="A trainee and instructor preparing an online store order together"
+								/>
+							</div>
+							<div class="absolute bottom-10 left-10 right-10 rounded-lg bg-white p-5 shadow-lg">
+								<p class="text-xs font-bold uppercase tracking-widest text-brand-blue">The Store as a classroom</p>
+								<p class="mt-2 font-bold text-on-surface">Practice today. Confidence tomorrow.</p>
+							</div>
+						</div>
+					</div>
+
+					<div class="lg:col-span-7">
+						<p class="text-sm font-bold uppercase tracking-widest text-brand-blue">How the store helps</p>
+						<h2 class="mt-3 max-w-2xl text-4xl leading-tight sm:text-5xl">Real work. Useful skills. Meaningful progress.</h2>
+						<p class="mt-5 max-w-2xl text-lg leading-relaxed text-brand-text">
+							Another Step Store purchases support hands-on vocational learning in a welcoming, practical setting. Participants practice the skills that build confidence and open doors to employment.
+						</p>
+
+						<div class="mt-9 grid gap-4 sm:grid-cols-2">
+							<article class="rounded-lg border border-surface-variant bg-surface-container-lowest p-6">
+								<span class="material-symbols-outlined text-3xl text-brand-blue" aria-hidden="true">storefront</span>
+								<h3 class="mt-4 text-xl">Retail &amp; service</h3>
+								<p class="mt-2 leading-relaxed text-brand-text">Welcoming customers, using point-of-sale tools, and communicating clearly.</p>
+							</article>
+							<article class="rounded-lg border border-surface-variant bg-surface-container-lowest p-6">
+								<span class="material-symbols-outlined text-3xl text-brand-red" aria-hidden="true">inventory_2</span>
+								<h3 class="mt-4 text-xl">Inventory &amp; fulfillment</h3>
+								<p class="mt-2 leading-relaxed text-brand-text">Organizing stock, checking quality, packing orders, and tracking supplies.</p>
+							</article>
+							<article class="rounded-lg border border-surface-variant bg-surface-container-lowest p-6">
+								<span class="material-symbols-outlined text-3xl text-brand-dark-yellow" aria-hidden="true">palette</span>
+								<h3 class="mt-4 text-xl">Creative production</h3>
+								<p class="mt-2 leading-relaxed text-brand-text">Making goods, developing ideas, and collaborating in studio workshops.</p>
+							</article>
+							<article class="rounded-lg border border-surface-variant bg-surface-container-lowest p-6">
+								<span class="material-symbols-outlined text-3xl text-brand-blue" aria-hidden="true">work_history</span>
+								<h3 class="mt-4 text-xl">Workplace readiness</h3>
+								<p class="mt-2 leading-relaxed text-brand-text">Building time management, teamwork, problem-solving, and job confidence.</p>
+							</article>
+						</div>
+					</div>
+				</div>
+			</div>
+		</section>
+
+		<section class="py-20 sm:py-28" aria-labelledby="impact-heading">
+			<div class="mx-auto max-w-7xl px-6 sm:px-10">
+				<div class="grid gap-8 lg:grid-cols-12">
+					<div class="lg:col-span-4">
+						<p class="text-sm font-bold uppercase tracking-widest text-brand-blue">Measured in progress</p>
+						<h2 id="impact-heading" class="mt-3 text-4xl leading-tight sm:text-5xl">What one store supports</h2>
+						<p class="mt-5 text-lg leading-relaxed text-brand-text">From the first coached task to the next independent step, every program creates momentum.</p>
+					</div>
+					<div class="grid gap-4 sm:grid-cols-3 lg:col-span-8">
+						<article class="flex min-h-64 flex-col justify-between rounded-lg bg-brand-blue p-7 text-white">
+							<span class="material-symbols-outlined text-4xl" aria-hidden="true">handshake</span>
+							<div>
+								<p class="text-5xl font-black">100%</p>
+								<h3 class="mt-3 text-lg">of store proceeds reinvested in programs</h3>
+							</div>
+						</article>
+						<article class="flex min-h-64 flex-col justify-between rounded-lg bg-brand-yellow-fixed p-7 text-on-surface">
+							<span class="material-symbols-outlined text-4xl text-brand-dark-yellow" aria-hidden="true">map</span>
+							<div>
+								<p class="text-5xl font-black text-brand-dark-yellow">2</p>
+								<h3 class="mt-3 text-lg text-brand-dark-yellow">Hudson Valley counties served</h3>
+							</div>
+						</article>
+						<article class="flex min-h-64 flex-col justify-between rounded-lg bg-brand-red-fixed p-7 text-on-surface">
+							<span class="material-symbols-outlined text-4xl text-brand-red" aria-hidden="true">trending_up</span>
+							<div>
+								<p class="text-5xl font-black text-brand-red">1</p>
+								<h3 class="mt-3 text-lg text-brand-red">shared goal: greater independence</h3>
+							</div>
+						</article>
+					</div>
+				</div>
+			</div>
+		</section>
+
+		<section class="bg-brand-dark py-20 text-white sm:py-28" aria-labelledby="community-heading">
+			<div class="mx-auto max-w-7xl px-6 sm:px-10">
+				<div class="max-w-3xl">
+					<p class="text-sm font-bold uppercase tracking-widest text-brand-yellow">The ripple effect</p>
+					<h2 id="community-heading" class="mt-3 text-4xl leading-tight sm:text-5xl">When one person grows, the whole community grows.</h2>
+				</div>
+				<div class="mt-12 grid gap-5 md:grid-cols-3">
+					<article class="rounded-lg border border-white/10 bg-white/5 p-7 sm:p-9">
+						<span class="flex h-14 w-14 items-center justify-center rounded-full bg-brand-blue text-white">
+							<span class="material-symbols-outlined text-3xl" aria-hidden="true">emoji_people</span>
+						</span>
+						<h3 class="mt-7 text-2xl">Employment &amp; independence</h3>
+						<p class="mt-4 leading-relaxed text-slate-300">Personalized coaching pairs lived goals with real experience, preparing people for roles where their talents are valued.</p>
+					</article>
+					<article class="rounded-lg border border-white/10 bg-white/5 p-7 sm:p-9">
+						<span class="flex h-14 w-14 items-center justify-center rounded-full bg-brand-red text-white">
+							<span class="material-symbols-outlined text-3xl" aria-hidden="true">handshake</span>
+						</span>
+						<h3 class="mt-7 text-2xl">A more inclusive economy</h3>
+						<p class="mt-4 leading-relaxed text-slate-300">Local employers and community partners build diverse teams and discover the strength of inclusive hiring.</p>
+					</article>
+					<article class="rounded-lg border border-white/10 bg-white/5 p-7 sm:p-9">
+						<span class="flex h-14 w-14 items-center justify-center rounded-full bg-brand-yellow text-on-brand-yellow">
+							<span class="material-symbols-outlined text-3xl" aria-hidden="true">diversity_3</span>
+						</span>
+						<h3 class="mt-7 text-2xl">Deeper community connections</h3>
+						<p class="mt-4 leading-relaxed text-slate-300">The store becomes a place to meet makers, support local talent, and champion a more accessible future for everyone.</p>
+					</article>
+				</div>
+			</div>
+		</section>
+
+		<section class="px-6 py-16 sm:px-10 sm:py-20">
+			<div class="mx-auto max-w-7xl">
+				<div class="grid items-center gap-8 rounded-lg bg-brand-blue px-7 py-10 text-white sm:px-10 lg:grid-cols-12 lg:px-14">
+					<div class="lg:col-span-8">
+						<p class="text-sm font-bold uppercase tracking-widest text-brand-yellow">Take the next step</p>
+						<h2 class="mt-3 text-3xl leading-tight sm:text-4xl">Help expand opportunity with every purchase.</h2>
+						<p class="mt-4 max-w-2xl text-lg leading-relaxed text-blue-100">Shop goods made with purpose and support skill-building, job coaching, and community inclusion.</p>
+					</div>
+					<div class="flex flex-wrap gap-3 lg:col-span-4 lg:justify-end">
+						<a href="/" class="inline-flex min-h-14 items-center gap-2 rounded-full bg-white px-7 py-4 font-bold text-brand-blue transition-colors hover:bg-brand-yellow-fixed">
+							Shop now
+							<span class="material-symbols-outlined" aria-hidden="true">shopping_bag</span>
+						</a>
+					</div>
+				</div>
+			</div>
+		</section>
+	</main>
+</StoreLayout>
