@@ -1,46 +1,150 @@
-/**
- * TODO
- * ----------
- * 1. Extract the query/matching/ranking logic into a shared
- *    module (for example src/lib/search.ts) rather than duplicating filter rules
- *    inside Header.astro and search.astro
- * 2. Decide upfront on matching behavior: exact substring vs. fuzzy matching (typos),
- *    and which fields are searchable (title, description, SKU/tags, category)
- * 3. Trim whitespace, ignore empty/whitespace-only submissions, and debounce live
- *    typing if hitting an endpoint
- * 4. Test mobile header spacing alongside the cart icon, and verify browser Back/Forward
- *    navigation from /search back to previous pages
- * 5. Structure src/lib/search.ts, wire up src/pages/search.astro, and add progressive enhancement
- *    to Header.astro step by step, explaining the architectural trade-offs at each stage.
- * 6. Standard Astro island/page routing patterns paired with URL search parameters (URLSearchParams)
- *    and seperation of concerns between UI components and search/query logic
- */
+export interface SearchProduct {
+	id: number;
+	name: string;
+	slug: string;
+	description: string;
+	sku: string;
+	tags: string[];
+	categories: Array<{ name: string; slug: string }>;
+	price: string | null;
+	image: { src: string; alt: string } | null;
+}
 
-/** 
- * Step-by-Step Implementation Plan
-Phase 1: Normalize Your Commerce Search Service (src/lib/commerce/search.ts)
-1. Create a dedicated search function (e.g., searchProducts({ query, limit, page, sort })) in your commerce integration layer (alongside whatever you used in "Connect Store Commerce").
-2. Map the raw API response into a consistent UI model (id, title, slug, price, image, inStock) so your Astro pages and components aren't tightly coupled to your headless provider's exact JSON schema.
-3. Handle input sanitization inside this service: trim whitespace, enforce a minimum query length (e.g., 2 characters for live autocomplete), and return an empty result set immediately on blank queries without hitting the external API.
-Phase 2: Build the Dedicated /search Page (src/pages/search.astro)
-1. Ensure on-demand rendering: If your Astro config defaults to static output, add export const prerender = false; on search.astro so Astro.url.searchParams.get('q') runs dynamically per request.
-2. Wire up your existing <form action="/search">: Add name="q" to the <input> inside Header.astro (right now in your screenshot, the <input> has type="text" and placeholder="Search Store..." but no name attribute—adding name="q" makes native form submission automatically navigate to /search?q=<term>).
-3. Render states cleanly on search.astro:
-• Empty query: Prompt the user to enter a search term or browse featured categories.
-• Results found: Render your product grid (reusing the same product card component and add-to-cart wiring you built in "Wire up Astro cart").
-• Zero results: Show "No products found for '<query>'" with a reset link or popular categories.
-• API error: Catch commerce API failures gracefully so the page renders a friendly retry message instead of a 500 crash.
-Phase 3: Add a Thin BFF Endpoint for Instant Search (src/pages/api/search.ts)
-(Optional if you want live dropdown suggestions in the header)
-1. Create a GET endpoint at /api/search?q=...&limit=5 that calls the exact same searchProducts() function from Phase 1.
-2. Add short-lived caching headers (e.g., Cache-Control: public, s-maxage=30, stale-while-revalidate=60) so repeated identical queries don't exhaust your headless commerce API rate limits.
-Phase 4: Upgrade Header.astro with Predictive Dropdown (Hybrid UX)
-1. Keep the <form action="/search"> as the baseline so Enter always goes to /search?q=... and works without JS.
-2. Mount a small interactive island (or progressive enhancement script) around the header search input that:
-• Debounces typing by 250–300ms before fetching /api/search?q=...&limit=5.
-• Uses AbortController to cancel in-flight requests if the user keeps typing (preventing stale results from overwriting newer ones).
-• Displays top 4–5 matching products (thumbnail, title, price) plus a "View all results for '...'" link pointing to /search?q=....
-• Closes on Escape or outside click. 
+interface WooProduct {
+	id: number;
+	name: string;
+	slug: string;
+	sku?: string;
+	short_description?: string;
+	description?: string;
+	tags?: Array<{ name: string }>;
+	categories?: Array<{ name: string; slug: string }>;
+	prices: {
+		price: string;
+		currency_minor_unit: number;
+		currency_prefix: string;
+		currency_suffix: string;
+	};
+	images: Array<{ src: string; alt: string }>;
+}
 
-Immediate First Move Before writing any new files, the quickest concrete check in Header.astro is adding name="q" to that header <input> and verifying how your existing commerce client is structured.
-*/
+function isRecord(value: unknown): value is Record<string, unknown> {
+	return typeof value === 'object' && value !== null;
+}
+
+function isWooProduct(value: unknown): value is WooProduct {
+	return (
+		isRecord(value) &&
+		typeof value.id === 'number' &&
+		typeof value.name === 'string' &&
+		typeof value.slug === 'string' &&
+		isRecord(value.prices) &&
+		typeof value.prices.price === 'string' &&
+		typeof value.prices.currency_minor_unit === 'number' &&
+		typeof value.prices.currency_prefix === 'string' &&
+		typeof value.prices.currency_suffix === 'string' &&
+		Array.isArray(value.images) &&
+		value.images.every(
+			(image) =>
+				isRecord(image) && typeof image.src === 'string' && typeof image.alt === 'string',
+		) &&
+		(value.sku === undefined || typeof value.sku === 'string') &&
+		(value.short_description === undefined || typeof value.short_description === 'string') &&
+		(value.description === undefined || typeof value.description === 'string') &&
+		(value.tags === undefined ||
+			(Array.isArray(value.tags) && value.tags.every((tag) => isRecord(tag) && typeof tag.name === 'string'))) &&
+		(value.categories === undefined ||
+			(Array.isArray(value.categories) &&
+				value.categories.every(
+					(category) =>
+						isRecord(category) &&
+						typeof category.name === 'string' &&
+						typeof category.slug === 'string',
+				)))
+	);
+}
+
+function plainText(value: string | undefined): string {
+	return (value ?? '')
+		.replace(/<[^>]*>/g, ' ')
+		.replace(/&nbsp;|&#160;/gi, ' ')
+		.replace(/&amp;/gi, '&')
+		.replace(/&quot;|&#34;/gi, '"')
+		.replace(/&#8217;|&#x2019;|&rsquo;/gi, '’')
+		.replace(/&#8211;|&#x2013;|&ndash;/gi, '–')
+		.replace(/&#8212;|&#x2014;|&mdash;/gi, '—')
+		.replace(/\s+/g, ' ')
+		.trim();
+}
+
+function formatPrice(product: WooProduct): string | null {
+	const amount = Number(product.prices.price);
+	if (!Number.isFinite(amount) || product.prices.price === '') return null;
+
+	const digits = product.prices.currency_minor_unit;
+	const formatted = new Intl.NumberFormat('en-US', {
+		minimumFractionDigits: digits,
+		maximumFractionDigits: digits,
+	}).format(amount / 10 ** digits);
+
+	return `${product.prices.currency_prefix}${formatted}${product.prices.currency_suffix}`;
+}
+
+export async function getSearchIndex(wordpressBaseUrl: string): Promise<SearchProduct[]> {
+	wordpressBaseUrl = wordpressBaseUrl.replace(/\/+$/, '');
+	const endpoint = `${wordpressBaseUrl}/wp-json/wc/store/v1/products?per_page=100&orderby=popularity`;
+	const response = await fetch(endpoint);
+	if (!response.ok) throw new Error(`WooCommerce returned HTTP ${response.status}`);
+
+	const payload: unknown = await response.json();
+	if (!Array.isArray(payload) || !payload.every(isWooProduct)) {
+		throw new Error('WooCommerce returned an invalid product list');
+	}
+
+	return payload.map((product) => ({
+		id: product.id,
+		name: product.name,
+		slug: product.slug,
+		description:
+			plainText(product.short_description) ||
+			plainText(product.description) ||
+			'View this product for more details.',
+		sku: product.sku ?? '',
+		tags: product.tags?.map((tag) => tag.name) ?? [],
+		categories: product.categories ?? [],
+		price: formatPrice(product),
+		image: product.images[0]
+			? { src: product.images[0].src, alt: product.images[0].alt || product.name }
+			: null,
+	}));
+}
+
+export function searchProducts(
+	products: SearchProduct[],
+	query: string,
+	limit = Number.POSITIVE_INFINITY,
+): SearchProduct[] {
+	const normalizedQuery = query.trim().toLocaleLowerCase();
+	if (!normalizedQuery) return [];
+
+	return products
+		.map((product, index) => {
+			const name = product.name.toLocaleLowerCase();
+			const fields = [
+				product.sku,
+				product.description,
+				...product.categories.map((category) => category.name),
+				...product.tags,
+			].map((field) => field.toLocaleLowerCase());
+			const nameMatch = name.includes(normalizedQuery);
+			const otherMatch = fields.some((field) => field.includes(normalizedQuery));
+			if (!nameMatch && !otherMatch) return null;
+
+			const rank = name === normalizedQuery ? 0 : name.startsWith(normalizedQuery) ? 1 : nameMatch ? 2 : 3;
+			return { product, index, rank };
+		})
+		.filter((match): match is { product: SearchProduct; index: number; rank: number } => match !== null)
+		.sort((left, right) => left.rank - right.rank || left.index - right.index)
+		.slice(0, Math.max(0, limit))
+		.map(({ product }) => product);
+}

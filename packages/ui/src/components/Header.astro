@@ -64,13 +64,13 @@ function formatUrl(path: string, currentIsStore: boolean): string {
 
   let cleanPath = trimmedPath.startsWith('/') ? trimmedPath : `/${trimmedPath}`;
 
-  const isStoreLink = cleanPath.startsWith('/store') || cleanPath.startsWith('/products') || cleanPath.startsWith('/product/') || cleanPath.startsWith('/cart');
+  const isStoreLink = cleanPath.startsWith('/shop') || cleanPath.startsWith('/products') || cleanPath.startsWith('/product/') || cleanPath.startsWith('/cart');
 
   if (isStoreLink) {
-    if (cleanPath === '/store') {
+    if (cleanPath === '/shop') {
       cleanPath = '/'
-    } else if(cleanPath.startsWith('/store/')) {
-      cleanPath = cleanPath.replace('/store/', '/');
+    } else if(cleanPath.startsWith('/shop/')) {
+      cleanPath = cleanPath.replace('/shop/', '/');
     }
 
     return currentIsStore ? cleanPath : `${STORE_SITE_URL}${cleanPath}`;
@@ -119,7 +119,6 @@ async function fetchMenuData(): Promise<MenuItem[]> {
     }
 
     const items = result.data.menu.menuItems.nodes;
-
     // Filter only top-level items (no parentId)
     return items
       .filter((item: any) => !item.parentId)
@@ -322,30 +321,29 @@ const brandingUrl = isStore ? MAIN_SITE_URL : '/';
             Our Impact
           </a>
         </div>
-        {/* TODO: Decide on how search data is queried: Client-side / static index (Fuse.js or prebuilt JSON) OR Server Endpoint / API route (e.g., /api/search or commerce backend query) */}
-        <div class="flex shrink-0 items-center gap-4 sm:gap-6">
-          {/* 
-           TODO: Keep existing <form action=""/search" method="get"
-                  progresive enhancement so pressing Enter always navigates
-                  to /search?q=<term>
-          */}
-          <form action="/search" class="relative hidden sm:block">
+        <div class="flex min-w-0 flex-1 items-center justify-end gap-2 sm:gap-6">
+          <form action="/search" method="get" class="relative block min-w-0 flex-1 sm:flex-none" data-store-search>
             <input
-              type="text"
-              placeholder="Search Store..."
-              class="w-48 rounded-full border border-white/20 bg-white/10 px-4 py-1 text-xs placeholder:text-white/50 transition-all focus:bg-white focus:text-[#232020] focus:outline-none"
+              type="search"
+              name="q"
+              placeholder="Search store"
+              aria-label="Search store"
+              aria-autocomplete="list"
+              aria-controls="store-search-suggestions"
+              aria-expanded="false"
+              autocomplete="off"
+              class="w-full max-w-48 rounded-full border border-white/20 bg-white/10 px-3 py-2 text-xs placeholder:text-white/70 transition-colors focus:bg-white focus:text-[#232020] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F9EF21] sm:px-4"
             />
-            {/* TODO: Include clear keyboard support (Escape to close suggestions, arrow keys if navigating a dropdown)
-                      and an accessible label (aria-label="Search store").
-            */}
+            <ul
+              id="store-search-suggestions"
+              class="absolute right-0 top-full z-[60] mt-2 hidden w-80 max-w-[calc(100vw-2rem)] overflow-hidden rounded-lg border border-slate-200 bg-white py-2 text-[#232020] shadow-xl"
+              role="listbox"
+              aria-label="Product suggestions"
+              data-search-suggestions
+              hidden
+            ></ul>
           </form>
-          {/* 
-            TODO: Add live/instant suggewstions, mount an interactive island
-            (such as React/Preact/Astro island) for the dropdown/results panel
-            while keepingthe header layout from overflowing (min-w-0/responsive sizing so it
-            doesn't crowd the cart link on smaller screens).
-          */}
-          <a href="/cart" class="group flex items-center gap-2">
+          <a href="/cart" class="group flex shrink-0 items-center gap-2">
             <div class="relative">
               <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 transition-transform group-hover:scale-110" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z" />
@@ -580,5 +578,4 @@ const brandingUrl = isStore ? MAIN_SITE_URL : '/';
     }
   });
   });
-
 </script>
