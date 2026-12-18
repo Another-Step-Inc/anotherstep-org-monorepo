@@ -7,6 +7,10 @@ declare namespace App {
       email: string;
       name: string;
       role: string;
+      wordpressUserId: number;
+      wordpressRoles: string[];
+      portalRoles: string[];
+      wordpressCapabilities: Record<string, boolean>;
     } | null;
   }
 }

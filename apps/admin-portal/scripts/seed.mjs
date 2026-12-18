@@ -1,34 +1,24 @@
-import bcrypt from 'bcryptjs';
 import pg from 'pg';
 
 const { Pool } = pg;
-const environment = process.env;
 const users = [
   {
-    email: environment.ADMIN_EMAIL ?? 'admin@localhost',
-    name: environment.ADMIN_NAME ?? 'Portal Admin',
+    email: 'seed-admin@example.invalid',
+    name: 'Portal Admin',
     role: 'admin',
-    password: environment.ADMIN_PASSWORD ?? 'AdminPortal-Local-Only-123!',
   },
   {
-    email: environment.SEED_LEAD_EMAIL ?? 'lead@localhost',
-    name: environment.SEED_LEAD_NAME ?? 'Lead Reviewer',
+    email: 'seed-lead@example.invalid',
+    name: 'Lead Reviewer',
     role: 'lead',
-    password: environment.SEED_LEAD_PASSWORD ?? 'Lead-Local-Only-123!',
   },
   {
-    email: environment.SEED_DEVELOPER_EMAIL ?? 'developer@localhost',
-    name: environment.SEED_DEVELOPER_NAME ?? 'Developer User',
+    email: 'seed-developer@example.invalid',
+    name: 'Developer User',
     role: 'developer',
-    password: environment.SEED_DEVELOPER_PASSWORD ?? 'Developer-Local-Only-123!',
   },
 ];
-if (!environment.DATABASE_URL) throw new Error('Set DATABASE_URL before seeding the admin portal.');
-for (const user of users) {
-  if (!user.email.trim() || !user.name.trim() || user.password.length < 12) {
-    throw new Error(`Seed user ${user.role} needs a name, email, and password with at least 12 characters.`);
-  }
-}
+if (!process.env.DATABASE_URL) throw new Error('Set DATABASE_URL before seeding the admin portal.');
 
 const stages = [
   { level: 1, role: 'lead' },
@@ -49,25 +39,29 @@ const requestSeeds = [
   ['Correct empty cart recovery state', 'Show helpful next steps when a cart no longer has available items.', 'Help customers recover from inventory changes.', 'anotherstep-org/store-site', 'fix/empty-cart-recovery', 'low', 'rejected', 21],
 ];
 
-const pool = new Pool({ connectionString: environment.DATABASE_URL });
+const pool = new Pool({ connectionString: process.env.DATABASE_URL });
 const client = await pool.connect();
 try {
   await client.query('BEGIN');
   const accounts = new Map();
   for (const user of users) {
-    const passwordHash = await bcrypt.hash(user.password, 12);
     const result = await client.query(
-      `INSERT INTO users (email, password_hash, name, role, active)
-       VALUES (LOWER($1), $2, $3, $4, TRUE)
+      `INSERT INTO users (email, password_hash, name, role, portal_roles, active)
+       VALUES (LOWER($1), NULL, $2, $3, ARRAY[$3]::text[], TRUE)
        ON CONFLICT (email) DO UPDATE
-         SET password_hash = EXCLUDED.password_hash,
+         SET password_hash = NULL,
              name = EXCLUDED.name,
              role = EXCLUDED.role,
+             portal_roles = EXCLUDED.portal_roles,
              active = TRUE,
              updated_at = NOW()
+       WHERE users.wordpress_user_id IS NULL
        RETURNING id`,
-      [user.email.trim(), passwordHash, user.name.trim(), user.role],
+      [user.email.trim(), user.name.trim(), user.role],
     );
+    if (!result.rowCount) {
+      throw new Error(`Seed identity ${user.email} is linked to a WordPress account.`);
+    }
     accounts.set(user.role, result.rows[0].id);
   }
 

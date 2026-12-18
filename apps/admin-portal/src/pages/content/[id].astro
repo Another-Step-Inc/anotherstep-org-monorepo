@@ -2,14 +2,16 @@
 import AdminLayout from '../../layouts/AdminLayout.astro';
 import { diffLines } from '../../lib/content-diff';
 import { listPendingStagedPosts, WordPressApiError, WordPressConfigurationError } from '../../lib/wordpress';
+import { canReviewContent } from '../../lib/permissions';
 
-if (Astro.locals.user?.role !== 'content_reviewer') return Astro.redirect('/content');
+const user = Astro.locals.user!;
+if (!canReviewContent(user)) return Astro.redirect('/content');
 const postId = Number(Astro.params.id);
 if (!Number.isSafeInteger(postId) || postId < 1) return Astro.redirect('/content');
 
 let item;
 try {
-  item = (await listPendingStagedPosts()).find((post) => post.id === postId);
+  item = (await listPendingStagedPosts(user.wordpressUserId)).find((post) => post.id === postId);
 } catch (error) {
   const code = error instanceof WordPressConfigurationError
     ? 'backend-config'
@@ -31,8 +33,8 @@ const error = Astro.url.searchParams.get('error');
     <div><a class="request-id" href="/content">← Content approvals</a><h1 style="margin-top:9px">{item.diff.submitted.title}</h1><p>By {item.author.name} · Submitted {item.submitted_at || 'date unavailable'} · WordPress post #{item.id}</p></div>
     <span class="content-status content-status-pending">pending</span>
   </div>
-  {error === 'backend-auth' && <div class="form-alert content-alert" role="alert">WordPress rejected its configured Application Password or permissions.</div>}
-  {error === 'backend-config' && <div class="form-alert content-alert" role="alert">Configure WORDPRESS_API_URL, WORDPRESS_API_USERNAME, and WORDPRESS_API_APPLICATION_PASSWORD in the portal environment, then restart the dev container.</div>}
+  {error === 'backend-auth' && <div class="form-alert content-alert" role="alert">WordPress rejected your account or its current publishing permissions.</div>}
+  {error === 'backend-config' && <div class="form-alert content-alert" role="alert">Configure WORDPRESS_API_URL and WORDPRESS_PORTAL_SHARED_SECRET in the Portal and WordPress environments.</div>}
   {error === 'backend-unavailable' && <div class="form-alert content-alert" role="alert">Could not reach WordPress. Check the backend URL and try again.</div>}
   {error === 'backend-error' && <div class="form-alert content-alert" role="alert">WordPress could not record the review decision. Verify the post is still pending and try again.</div>}
   <section class="panel diff-panel">

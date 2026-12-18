@@ -40,7 +40,9 @@ export const POST: APIRoute = async (context) => {
     await client.query(
       `INSERT INTO notifications (user_id, title, message, type)
        SELECT id, 'New change request', $1, 'review'
-         FROM users WHERE active = TRUE AND role IN ('lead', 'admin') AND id <> $2`,
+         FROM users
+        WHERE active = TRUE AND id <> $2
+          AND (portal_roles @> ARRAY['lead']::text[] OR portal_roles @> ARRAY['admin']::text[])`,
       [`${requestNumber} is ready for lead code review.`, user.id],
     );
     await client.query(

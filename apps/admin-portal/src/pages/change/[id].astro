@@ -2,29 +2,39 @@
 import AdminLayout from '../../layouts/AdminLayout.astro';
 import StatusBadge from '@anothersteporg/ui/components/admin/StatusBadge.astro';
 import { approvalStages, db, isUuid } from '../../lib/db';
+import { hasPortalRole } from '../../lib/permissions';
 const { id } = Astro.params;
 if (!isUuid(id)) return Astro.redirect('/change');
-const [requestResult, approvalsResult, prsResult] = await Promise.all([
+const [requestResult, approvalsResult, prsResult, deploymentResult] = await Promise.all([
   db.query(`SELECT cr.*, u.name AS requester, u.email AS requester_email
     FROM change_requests cr JOIN users u ON u.id = cr.created_by WHERE cr.id = $1`, [id]),
   db.query(`SELECT a.*, u.name AS approver FROM change_request_approvals a
     LEFT JOIN users u ON u.id = a.approver_id WHERE a.change_request_id = $1 ORDER BY a.approval_level`, [id]),
   db.query('SELECT * FROM change_request_prs WHERE change_request_id = $1 ORDER BY created_at DESC', [id]),
+  db.query('SELECT status, attempts, last_http_status, last_error, updated_at FROM change_request_deployments WHERE change_request_id = $1', [id]),
 ]);
 if (!requestResult.rows[0]) return Astro.redirect('/change');
 const request = requestResult.rows[0];
 const approvals = approvalsResult.rows;
+const deployment = deploymentResult.rows[0];
 const currentStage = approvalStages.find((stage) => `pending_${stage.role === 'lead' ? 'lead_review' : stage.role}` === request.status);
 const user = Astro.locals.user!;
-const canApprove = !!currentStage && (user.role === currentStage.role || user.role === 'admin');
+const canApprove = !!currentStage && (hasPortalRole(user, currentStage.role) || hasPortalRole(user, 'admin'));
+const canRetryDeployment = hasPortalRole(user, 'release') || hasPortalRole(user, 'admin');
+const deploymentIsRetryable = deployment
+  && (['failed', 'not_configured'].includes(deployment.status)
+    || (deployment.status === 'sending' && Date.now() - deployment.updated_at.getTime() > 5 * 60 * 1000));
 const error = Astro.url.searchParams.get('error');
+const notice = Astro.url.searchParams.get('notice');
 ---
 <AdminLayout title="Request details" active="/change">
   <div class="page-heading">
     <div><a class="request-id" href="/change">← Change requests</a><h1 style="margin-top:9px">{request.title}</h1><p>{request.request_number} · Submitted by {request.requester} · {request.created_at.toLocaleDateString()}</p></div>
     <StatusBadge status={request.status} />
   </div>
-  {error && <div class="form-alert" role="alert">{error === 'not-authorized' ? 'Your role cannot approve the current stage.' : error === 'pr' ? 'Enter a valid pull request number, repository, and HTTP(S) URL.' : 'This request must pass the preceding approval stage first.'}</div>}
+  {error && <div class="form-alert" role="alert">{error === 'not-authorized' ? 'Your WordPress roles cannot approve the current stage.' : error === 'backend-config' ? 'The WordPress identity bridge is not configured.' : error === 'backend-auth' ? 'WordPress no longer authorizes this account for the requested action.' : error === 'pr' ? 'Enter a valid pull request number, repository, and HTTP(S) URL.' : error === 'deployment' ? 'The change was released, but deployment webhook delivery failed. Retry it below after checking the integration.' : 'This request must pass the preceding approval stage first.'}</div>}
+  {notice === 'released' && <div class="content-success" role="status">All approval stages passed and the deployment hook was processed.</div>}
+  {notice === 'deployment-retried' && <div class="content-success" role="status">Deployment webhook delivery was retried.</div>}
   <div class="detail-grid">
     <div>
       <section class="panel detail-copy">
@@ -32,6 +42,15 @@ const error = Astro.url.searchParams.get('error');
         <section><h2>Business justification</h2><p>{request.business_justification}</p></section>
         <section><h2>Repository & branch</h2><p>{request.repository}<br />{request.branch_name}</p><div class="request-meta"><span>Priority: {request.priority}</span><span>Updated: {request.updated_at.toLocaleString()}</span></div></section>
         {prsResult.rows.length > 0 && <section><h2>Pull requests</h2>{prsResult.rows.map((pr) => <p><a href={pr.pr_url} target="_blank" rel="noreferrer">{pr.repository} #{pr.pr_number} ↗</a></p>)}</section>}
+        {request.status === 'released' && deployment && <section>
+          <h2>Deployment</h2>
+          <p>Status: <strong>{deployment.status.replaceAll('_', ' ')}</strong> · Attempts: {deployment.attempts}</p>
+          {deployment.last_http_status && <p>Last webhook response: HTTP {deployment.last_http_status}</p>}
+          {deployment.last_error && <p>{deployment.last_error}</p>}
+          {canRetryDeployment && deploymentIsRetryable && <form method="post" action={`/api/change-requests/${request.id}/deployment`}>
+            <button class="button button-secondary" type="submit">Retry deployment hook</button>
+          </form>}
+        </section>}
         <section>
           <h2>Link a pull request</h2>
           <form class="form-stack" method="post" action={`/api/change-requests/${request.id}/prs`}>

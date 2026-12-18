@@ -5,6 +5,8 @@ import {
   WordPressApiError,
   WordPressConfigurationError,
 } from '../../../../lib/wordpress';
+import { canReviewContent } from '../../../../lib/permissions';
+import { writeAudit } from '../../../../lib/auth';
 
 const decisions: Record<string, StagingDecision> = {
   approve: 'approve',
@@ -13,7 +15,8 @@ const decisions: Record<string, StagingDecision> = {
 };
 
 export const POST: APIRoute = async (context) => {
-  if (context.locals.user?.role !== 'content_reviewer') return context.redirect('/content', 303);
+  const user = context.locals.user!;
+  if (!canReviewContent(user)) return context.redirect('/content', 303);
   const rawPostId = context.params.id ?? '';
   const postId = Number(rawPostId);
   if (!/^[1-9]\d*$/.test(rawPostId) || !Number.isSafeInteger(postId)) {
@@ -28,7 +31,7 @@ export const POST: APIRoute = async (context) => {
   }
 
   try {
-    await decideStagedPost(postId, decision, note);
+    await decideStagedPost(user.wordpressUserId, postId, decision, note);
   } catch (error) {
     const code = error instanceof WordPressConfigurationError
       ? 'backend-config'
@@ -40,5 +43,9 @@ export const POST: APIRoute = async (context) => {
     if (!code) throw error;
     return context.redirect(`/content/${postId}?error=${code}`, 303);
   }
+  await writeAudit(user.id, 'wordpress_content', null, `content_${decision}`, {
+    wordpress_post_id: postId,
+    note,
+  });
   return context.redirect('/content?notice=decided', 303);
 };

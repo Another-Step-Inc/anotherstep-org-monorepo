@@ -14,16 +14,18 @@ const error = Astro.url.searchParams.get('error');
       <a href="/login" class="brand login-brand"><span class="brand-mark">A</span><span>Admin<span class="brand-light">Portal</span></span></a>
       <div class="login-eyebrow">ADMIN WORKSPACE</div>
       <h1>Welcome back</h1>
-      <p class="login-subtitle">Sign in to manage your team's change requests.</p>
-      {error && <div class="form-alert" role="alert">{error === 'credentials' ? 'Email or password was incorrect.' : 'Unable to sign in. Please try again.'}</div>}
+      <p class="login-subtitle">Sign in with your WordPress account to manage change requests and content approvals.</p>
+      {error === 'credentials' && <div class="form-alert" role="alert">WordPress username or Application Password was incorrect.</div>}
+      {error === 'backend-config' && <div class="form-alert" role="alert">The WordPress identity integration is not configured. Contact the portal administrator.</div>}
+      {error === 'backend-unavailable' && <div class="form-alert" role="alert">WordPress could not be reached. Try again shortly.</div>}
       <form method="post" action="/api/auth/login" class="form-stack">
-        <label for="email">Work email</label>
-        <input id="email" name="email" type="email" autocomplete="username" placeholder="you@company.com" required />
-        <label for="password">Password</label>
-        <input id="password" name="password" type="password" autocomplete="current-password" placeholder="Enter your password" required />
+        <label for="username">WordPress username</label>
+        <input id="username" name="username" autocomplete="username" required />
+        <label for="application_password">WordPress Application Password</label>
+        <input id="application_password" name="application_password" type="password" autocomplete="current-password" required />
         <button class="button button-primary button-full" type="submit">Sign in <span aria-hidden="true">→</span></button>
       </form>
-      <p class="login-footnote">Local sign-in · Your organization can connect SSO later.</p>
+      <p class="login-footnote">Use an Application Password generated in your WordPress profile. Portal access follows your WordPress roles and capabilities.</p>
     </main>
   </body>
 </html>

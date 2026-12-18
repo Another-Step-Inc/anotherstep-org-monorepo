@@ -2,6 +2,7 @@
 import '@anothersteporg/ui/styles/admin-portal.css';
 import Icon from '@anothersteporg/ui/components/admin/Icon.astro';
 import { db } from '../lib/db';
+import { canViewContent } from '../lib/permissions';
 
 interface Props {
   title: string;
@@ -15,7 +16,7 @@ const unreadCount = Number((await db.query(
 )).rows[0].total);
 const navigation = [
   { href: '/', label: 'Overview', icon: 'grid' },
-  ...(user.role === 'content_author' || user.role === 'content_reviewer'
+  ...(canViewContent(user)
     ? [{ href: '/content', label: 'Content approvals', icon: 'file' }]
     : []),
   { href: '/change', label: 'Change requests', icon: 'git' },
@@ -56,7 +57,7 @@ const navigation = [
           </div>
           <div class="sidebar-user">
             <div class="avatar">{user.name.slice(0, 1).toUpperCase()}</div>
-            <div class="user-meta"><strong>{user.name}</strong><span>{user.role}</span></div>
+            <div class="user-meta"><strong>{user.name}</strong><span>{user.wordpressRoles.join(', ')}</span></div>
             <form method="post" action="/api/auth/logout"><button class="icon-button logout-button" aria-label="Sign out" title="Sign out"><Icon name="logout" /></button></form>
           </div>
         </div>

@@ -1,5 +1,9 @@
 import type { APIRoute } from 'astro';
 import { approvalStages, db, isUuid } from '../../../../lib/db';
+import { getWordPressIdentity, WordPressApiError, WordPressConfigurationError } from '../../../../lib/wordpress';
+import { portalRolesFromWordPress } from '../../../../lib/permissions';
+import { upsertWordPressUser, writeAudit } from '../../../../lib/auth';
+import { DeploymentDeliveryError, dispatchDeployment } from '../../../../lib/deployment';
 
 export const POST: APIRoute = async (context) => {
   const user = context.locals.user!;
@@ -11,7 +15,23 @@ export const POST: APIRoute = async (context) => {
     return context.redirect('/change', 303);
   }
 
+  let liveRoles: string[];
+  try {
+    const identity = await getWordPressIdentity(user.wordpressUserId);
+    await upsertWordPressUser(identity);
+    liveRoles = portalRolesFromWordPress(identity);
+  } catch (error) {
+    if (error instanceof WordPressConfigurationError) {
+      return context.redirect(`/change/${requestId}?error=backend-config`, 303);
+    }
+    if (error instanceof WordPressApiError) {
+      return context.redirect(`/change/${requestId}?error=backend-auth`, 303);
+    }
+    throw error;
+  }
+
   const client = await db.connect();
+  let dispatchAfterCommit = false;
   try {
     await client.query('BEGIN');
     const request = await client.query(
@@ -25,7 +45,7 @@ export const POST: APIRoute = async (context) => {
     const record = request.rows[0];
     const stageIndex = approvalStages.findIndex((stage) => `pending_${stage.role === 'lead' ? 'lead_review' : stage.role}` === record.status);
     const stage = approvalStages[stageIndex];
-    if (!stage || (user.role !== stage.role && user.role !== 'admin')) {
+    if (!stage || (!liveRoles.includes(stage.role) && !liveRoles.includes('admin'))) {
       await client.query('ROLLBACK');
       return context.redirect(`/change/${requestId}?error=not-authorized`, 303);
     }
@@ -62,6 +82,14 @@ export const POST: APIRoute = async (context) => {
         WHERE id = $2`,
       [nextStatus, requestId],
     );
+    if (nextStatus === 'released') {
+      await client.query(
+        `INSERT INTO change_request_deployments (change_request_id, status)
+         VALUES ($1, 'pending')`,
+        [requestId],
+      );
+      dispatchAfterCommit = true;
+    }
     await client.query(
       `INSERT INTO audit_logs (user_id, entity_type, entity_id, action, details)
        VALUES ($1, 'change_request', $2, $3, $4::jsonb)`,
@@ -78,7 +106,8 @@ export const POST: APIRoute = async (context) => {
       const nextRole = approvalStages[stageIndex + 1].role;
       await client.query(
         `INSERT INTO notifications (user_id, title, message, type)
-         SELECT id, 'Review needed', $1, 'review' FROM users WHERE active = TRUE AND role = $2`,
+         SELECT id, 'Review needed', $1, 'review' FROM users
+          WHERE active = TRUE AND (portal_roles @> ARRAY[$2]::text[] OR portal_roles @> ARRAY['admin']::text[])`,
         [`${record.request_number} is ready for ${approvalStages[stageIndex + 1].label}.`, nextRole],
       );
     }
@@ -89,5 +118,18 @@ export const POST: APIRoute = async (context) => {
   } finally {
     client.release();
   }
-  return context.redirect(`/change/${requestId}`, 303);
+
+  if (dispatchAfterCommit) {
+    try {
+      const delivery = await dispatchDeployment(requestId);
+      await writeAudit(user.id, 'change_request', requestId, `deployment_${delivery}`, {});
+    } catch (error) {
+      if (!(error instanceof DeploymentDeliveryError)) throw error;
+      await writeAudit(user.id, 'change_request', requestId, 'deployment_failed', {
+        message: error.message,
+      });
+      return context.redirect(`/change/${requestId}?error=deployment`, 303);
+    }
+  }
+  return context.redirect(`/change/${requestId}${dispatchAfterCommit ? '?notice=released' : ''}`, 303);
 };
